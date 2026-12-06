@@ -163,6 +163,12 @@ http.createServer(async (request, response) => {
     if(!asset){ response.writeHead(404); response.end("Release asset not available"); return; }
     response.writeHead(200,{"Content-Type":mimeTypes[path.extname(asset.file).toLowerCase()]||"application/octet-stream","Cache-Control":"no-store"}); fs.createReadStream(asset.file).pipe(response); return;
   }
+  const releaseAreaAsset = url.pathname.match(/^\/api\/release-contract\/assets\/areas\/(area[1-8])\/(orthomosaic|dsm|contours|section-profile)$/);
+  if (request.method === "GET" && releaseAreaAsset) {
+    const release=releaseConsumer.active(); const output=release.localPreview&&release.captures?.find(item=>item.areaId===releaseAreaAsset[1])?.outputs?.find(item=>item.type===releaseAreaAsset[2]); const asset=output&&releaseConsumer.asset(output.id);
+    if(!asset){ response.writeHead(404); response.end("Release output is unavailable"); return; }
+    response.writeHead(200,{"Content-Type":mimeTypes[path.extname(asset.file).toLowerCase()]||"application/octet-stream","Cache-Control":"no-store"}); fs.createReadStream(asset.file).pipe(response); return;
+  }
 
   // Internal reports, development scripts and local access stores are never customer assets.
   if (isPrivateRequest(url.pathname)) { response.writeHead(404); response.end("Not found"); return; }

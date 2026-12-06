@@ -755,6 +755,11 @@ async function loadProjectDataset() {
   const projectMeta = await fetchJson(catalogEntry.projectPath || projectDataPath(requestedProjectId, "project.json"), "Project metadata could not be loaded.");
   const areasPayload = await fetchJson(catalogEntry.areasPath || projectDataPath(requestedProjectId, "areas.json"), "Project areas could not be loaded.");
   const scansPayload = await fetchJson(catalogEntry.scansPath || projectDataPath(requestedProjectId, "scans.json"), "Project scans could not be loaded.");
+  const release = await fetchOptionalJson("/api/release-contract");
+  if (release?.localPreview && release.projectId === requestedProjectId && Array.isArray(release.captures)) {
+    const dates = release.captures.map((item) => item.acquisitionDate).filter(Boolean).sort();
+    scansPayload.surveys = [...(scansPayload.surveys || []), { id: release.releaseId, label: `${release.survey?.label || release.releaseId} — local draft`, shortDate: dates[0] || "Draft", dateFrom: dates[0] || "", dateTo: dates.at(-1) || "", status: "Internal draft release — not customer-published", readiness: "Approved outputs only; missing areas remain unavailable", dataFolder: release.releaseId, releaseContract: true, notes: "Local immutable release preview. Scientific approval remains separate; no comparison is implied." }];
+  }
   const contentPayload = await fetchOptionalJson(catalogEntry.contentPath || projectDataPath(requestedProjectId, "content.json"));
   const dataset = await buildDatasetForProject(requestedProjectId, projectMeta, areasPayload, scansPayload, contentPayload);
 
@@ -6454,6 +6459,10 @@ function currentArea() {
 function surveyAssetPath(projectId, surveyId, areaId, fileName) {
   const project = currentProject();
   const survey = project.surveys.find((item) => item.id === surveyId);
+  if (survey?.releaseContract) {
+    const type = /^(?:ortho|orthomosaic)/i.test(fileName) ? "orthomosaic" : /^dsm/i.test(fileName) ? "dsm" : /^contours?/i.test(fileName) ? "contours" : /^section.*\.csv$/i.test(fileName) ? "section-profile" : null;
+    if (type) return `/api/release-contract/assets/areas/${encodeURIComponent(areaId)}/${type}`;
+  }
   const folder = areaOverride(project, surveyId, areaId).dataFolder || survey?.dataFolder || surveyId;
   return `/${assetSettings.surveyRoot}/${projectId}/${folder}/${areaId}/${fileName}`;
 }
