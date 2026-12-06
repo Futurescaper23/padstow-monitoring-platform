@@ -10,6 +10,7 @@ import { volumeChangeSettings } from "./src/data/volumeChange.js";
 import { redactComparisons } from "./tools/area8-display-gate.mjs";
 import { isPrivateRequest, redactMachinePaths } from "./tools/customer-response-safety.mjs";
 import { correctScan6Catalogue, withheldScan6Asset } from "./tools/scan6-comparison-safety.mjs";
+import { createPadstowReleaseConsumer } from "./src/padstow-release-consumer.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -26,6 +27,7 @@ const SESSION_COOKIE_NAME = "fsm_session";
 const SESSION_DURATION_MS = 1000 * 60 * 60 * 12;
 const sessions = new Map();
 const LOCAL_AUTH_BYPASS = process.env.LOCAL_AUTH_BYPASS === "1";
+const releaseConsumer = createPadstowReleaseConsumer();
 const LOCAL_BYPASS_SESSION = {
   id: "local-bypass-session",
   userId: "local-bypass-user",
@@ -149,6 +151,17 @@ http.createServer(async (request, response) => {
   if (request.method === "GET" && url.pathname === "/api/tides") {
     await handleTideRequest(url, response);
     return;
+  }
+
+  if (request.method === "GET" && url.pathname === "/api/release-contract") {
+    sendJson(response, 200, releaseConsumer.active());
+    return;
+  }
+  const releaseAsset = url.pathname.match(/^\/api\/release-contract\/assets\/([a-z0-9-]+)$/);
+  if (request.method === "GET" && releaseAsset) {
+    const asset=releaseConsumer.asset(releaseAsset[1]);
+    if(!asset){ response.writeHead(404); response.end("Release asset not available"); return; }
+    response.writeHead(200,{"Content-Type":mimeTypes[path.extname(asset.file).toLowerCase()]||"application/octet-stream","Cache-Control":"no-store"}); fs.createReadStream(asset.file).pipe(response); return;
   }
 
   // Internal reports, development scripts and local access stores are never customer assets.
