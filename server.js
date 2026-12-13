@@ -28,6 +28,9 @@ const SESSION_DURATION_MS = 1000 * 60 * 60 * 12;
 const sessions = new Map();
 const LOCAL_AUTH_BYPASS = process.env.LOCAL_AUTH_BYPASS === "1";
 const releaseConsumer = createPadstowReleaseConsumer();
+if (process.env.NODE_ENV === "production" && LOCAL_AUTH_BYPASS) {
+  throw new Error("LOCAL_AUTH_BYPASS must not be enabled in production.");
+}
 const LOCAL_BYPASS_SESSION = {
   id: "local-bypass-session",
   userId: "local-bypass-user",
@@ -57,6 +60,11 @@ ensureAccessUsersStore();
 http.createServer(async (request, response) => {
   const url = new URL(request.url, `http://${request.headers.host}`);
   const session = getSessionFromRequest(request);
+
+  if (request.method === "GET" && url.pathname === "/health") {
+    sendJson(response, 200, { status: "ok" });
+    return;
+  }
 
   if (request.method === "GET" && url.pathname === "/login") {
     if (session) {
@@ -161,13 +169,13 @@ http.createServer(async (request, response) => {
   if (request.method === "GET" && releaseAsset) {
     const asset=releaseConsumer.asset(releaseAsset[1]);
     if(!asset){ response.writeHead(404); response.end("Release asset not available"); return; }
-    response.writeHead(200,{"Content-Type":mimeTypes[path.extname(asset.file).toLowerCase()]||"application/octet-stream","Cache-Control":"no-store"}); fs.createReadStream(asset.file).pipe(response); return;
+    response.writeHead(200,{"Content-Type":mimeTypes[path.extname(asset.file).toLowerCase()]||"application/octet-stream","Cache-Control":asset.cacheControl}); fs.createReadStream(asset.file).pipe(response); return;
   }
   const releaseAreaAsset = url.pathname.match(/^\/api\/release-contract\/assets\/areas\/(area[1-8])\/(orthomosaic|dsm|contours|section-profile)$/);
   if (request.method === "GET" && releaseAreaAsset) {
-    const release=releaseConsumer.active(); const output=release.localPreview&&release.captures?.find(item=>item.areaId===releaseAreaAsset[1])?.outputs?.find(item=>item.type===releaseAreaAsset[2]); const asset=output&&releaseConsumer.asset(output.id);
+    const release=releaseConsumer.active(); const output=release.outputs?.find(item=>item.areaId===releaseAreaAsset[1]&&item.type===releaseAreaAsset[2]); const asset=output&&releaseConsumer.asset(output.id);
     if(!asset){ response.writeHead(404); response.end("Release output is unavailable"); return; }
-    response.writeHead(200,{"Content-Type":mimeTypes[path.extname(asset.file).toLowerCase()]||"application/octet-stream","Cache-Control":"no-store"}); fs.createReadStream(asset.file).pipe(response); return;
+    response.writeHead(200,{"Content-Type":mimeTypes[path.extname(asset.file).toLowerCase()]||"application/octet-stream","Cache-Control":asset.cacheControl}); fs.createReadStream(asset.file).pipe(response); return;
   }
 
   // Internal reports, development scripts and local access stores are never customer assets.
@@ -214,8 +222,8 @@ http.createServer(async (request, response) => {
     Expires: "0"
   });
   fs.createReadStream(filePath).pipe(response);
-}).listen(port, () => {
-  console.log(`FutureScaping monitoring system running at http://localhost:${port}`);
+}).listen(port, "0.0.0.0", () => {
+  console.log(`FutureScaping monitoring system listening on 0.0.0.0:${port}`);
 });
 
 async function handleUploadRequest(request, response, session) {

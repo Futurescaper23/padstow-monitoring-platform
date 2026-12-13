@@ -756,12 +756,30 @@ async function loadProjectDataset() {
   const areasPayload = await fetchJson(catalogEntry.areasPath || projectDataPath(requestedProjectId, "areas.json"), "Project areas could not be loaded.");
   const scansPayload = await fetchJson(catalogEntry.scansPath || projectDataPath(requestedProjectId, "scans.json"), "Project scans could not be loaded.");
   const release = await fetchOptionalJson("/api/release-contract");
-  if (release?.localPreview && release.projectId === requestedProjectId && Array.isArray(release.captures)) {
+  const approvedCustomerRelease = release?.projectId === requestedProjectId
+    && release?.technicalValidation === "passed"
+    && release?.scientificApproval === "approved"
+    && release?.customerPublication === "published";
+  if (approvedCustomerRelease && Array.isArray(release.captures)) {
     const dates = release.captures.map((item) => item.acquisitionDate).filter(Boolean).sort();
-    scansPayload.surveys = [...(scansPayload.surveys || []), { id: release.releaseId, label: `${release.survey?.label || release.releaseId} — local draft`, shortDate: dates[0] || "Draft", dateFrom: dates[0] || "", dateTo: dates.at(-1) || "", status: "Internal draft release — not customer-published", readiness: "Approved outputs only; missing areas remain unavailable", dataFolder: release.releaseId, releaseContract: true, notes: "Local immutable release preview. Scientific approval remains separate; no comparison is implied." }];
+    scansPayload.surveys = [
+      ...(scansPayload.surveys || []).filter((survey) => survey.id !== release.releaseId),
+      {
+        id: release.releaseId,
+        label: release.survey?.label || release.releaseId,
+        shortDate: release.survey?.shortDate || dates[0] || "Published release",
+        dateFrom: release.survey?.dateFrom || dates[0] || "",
+        dateTo: release.survey?.dateTo || dates.at(-1) || "",
+        status: "Published customer delivery",
+        readiness: "Approved delivery outputs linked",
+        dataFolder: release.releaseId,
+        releaseContract: true,
+        notes: "Immutable approved customer release. Delivery assets are checksum-verified on the production disk."
+      }
+    ];
   }
   const contentPayload = await fetchOptionalJson(catalogEntry.contentPath || projectDataPath(requestedProjectId, "content.json"));
-  const dataset = await buildDatasetForProject(requestedProjectId, projectMeta, areasPayload, scansPayload, contentPayload);
+  const dataset = await buildDatasetForProject(requestedProjectId, projectMeta, areasPayload, scansPayload, contentPayload, approvedCustomerRelease ? release : null);
 
   return {
     dataset,
@@ -825,7 +843,7 @@ function projectDataPath(projectId, fileName) {
   return `/public/projects/${encodeURIComponent(projectId)}/${fileName}`;
 }
 
-async function buildDatasetForProject(projectId, projectMeta, areasPayload, scansPayload, contentPayload = null) {
+async function buildDatasetForProject(projectId, projectMeta, areasPayload, scansPayload, contentPayload = null, approvedRelease = null) {
   const dataSource = projectMeta?.dataSource || {};
   let baseProject = null;
 
@@ -865,8 +883,17 @@ async function buildDatasetForProject(projectId, projectMeta, areasPayload, scan
     branding: {
       ...(projectMeta?.branding || {})
     },
-    content: contentPayload || projectMeta?.content || {},
-    surveyAreaOverrides: overridesPayload?.surveyAreaOverrides || baseProject?.surveyAreaOverrides || {},
+    content: {
+      ...(contentPayload || projectMeta?.content || {}),
+      surveySpecificOverview: {
+        ...((contentPayload || projectMeta?.content || {}).surveySpecificOverview || {}),
+        ...(approvedRelease?.surveySpecificOverview || {})
+      }
+    },
+    surveyAreaOverrides: {
+      ...(overridesPayload?.surveyAreaOverrides || baseProject?.surveyAreaOverrides || {}),
+      ...(approvedRelease?.surveyAreaOverrides || {})
+    },
     volumeChangeComparisons: volumeChangePayload?.volumeChangeComparisons || baseProject?.volumeChangeComparisons || {},
     projectAreaList,
     projectAreaBaselines,
