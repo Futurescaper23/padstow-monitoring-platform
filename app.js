@@ -760,7 +760,14 @@ async function loadProjectDataset() {
     && release?.technicalValidation === "passed"
     && release?.scientificApproval === "approved"
     && release?.customerPublication === "published";
-  if (approvedCustomerRelease && Array.isArray(release.captures)) {
+  const isolatedAcceptanceRelease = release?.projectId === requestedProjectId
+    && release?.acceptanceTest === true
+    && release?.acceptanceTestOnly === true
+    && release?.technicalValidation === "passed"
+    && release?.scientificApproval === "pending"
+    && release?.customerPublication === "not-published";
+  const activeDeliveryRelease = approvedCustomerRelease || isolatedAcceptanceRelease;
+  if (activeDeliveryRelease && Array.isArray(release.captures)) {
     const dates = release.captures.map((item) => item.acquisitionDate).filter(Boolean).sort();
     scansPayload.surveys = [
       ...(scansPayload.surveys || []).filter((survey) => survey.id !== release.releaseId),
@@ -770,16 +777,18 @@ async function loadProjectDataset() {
         shortDate: release.survey?.shortDate || dates[0] || "Published release",
         dateFrom: release.survey?.dateFrom || dates[0] || "",
         dateTo: release.survey?.dateTo || dates.at(-1) || "",
-        status: "Published customer delivery",
-        readiness: "Approved delivery outputs linked",
+        status: approvedCustomerRelease ? "Published customer delivery" : "Local acceptance test only",
+        readiness: approvedCustomerRelease ? "Approved delivery outputs linked" : "Not scientifically approved or customer-published",
         dataFolder: release.releaseId,
         releaseContract: true,
-        notes: "Immutable approved customer release. Delivery assets are checksum-verified on the production disk."
+        notes: approvedCustomerRelease
+          ? "Immutable approved customer release. Delivery assets are checksum-verified on the production disk."
+          : "Isolated acceptance test using checksum-verified delivery derivatives. This is not a production release."
       }
     ];
   }
   const contentPayload = await fetchOptionalJson(catalogEntry.contentPath || projectDataPath(requestedProjectId, "content.json"));
-  const dataset = await buildDatasetForProject(requestedProjectId, projectMeta, areasPayload, scansPayload, contentPayload, approvedCustomerRelease ? release : null);
+  const dataset = await buildDatasetForProject(requestedProjectId, projectMeta, areasPayload, scansPayload, contentPayload, activeDeliveryRelease ? release : null);
 
   return {
     dataset,
@@ -881,7 +890,11 @@ async function buildDatasetForProject(projectId, projectMeta, areasPayload, scan
       ? projectMeta.workflow
       : (baseProject?.workflow || []),
     branding: {
-      ...(projectMeta?.branding || {})
+      ...(projectMeta?.branding || {}),
+      niraModelsBySurvey: {
+        ...(projectMeta?.branding?.niraModelsBySurvey || {}),
+        ...(approvedRelease?.surveyModel?.url ? { [approvedRelease.releaseId]: approvedRelease.surveyModel.url } : {})
+      }
     },
     content: {
       ...(contentPayload || projectMeta?.content || {}),
@@ -894,7 +907,10 @@ async function buildDatasetForProject(projectId, projectMeta, areasPayload, scan
       ...(overridesPayload?.surveyAreaOverrides || baseProject?.surveyAreaOverrides || {}),
       ...(approvedRelease?.surveyAreaOverrides || {})
     },
-    volumeChangeComparisons: volumeChangePayload?.volumeChangeComparisons || baseProject?.volumeChangeComparisons || {},
+    volumeChangeComparisons: {
+      ...(volumeChangePayload?.volumeChangeComparisons || baseProject?.volumeChangeComparisons || {}),
+      ...(approvedRelease?.volumeChangeComparisons || {})
+    },
     projectAreaList,
     projectAreaBaselines,
     singleScanMessage: projectMeta?.singleScanMessage || "Change monitoring will become available after the second comparable survey."
@@ -3344,6 +3360,53 @@ async function renderVolumePrevious() {
       `;
 }
 
+function renderRecoveredVolumeReview(area, areaDataset) {
+  const polygons = Array.isArray(areaDataset?.polygons) ? areaDataset.polygons : [];
+  if (!polygons.length) return;
+  const totals = polygons.reduce((summary, item) => ({
+    gain: summary.gain + (Number(item.gainM3) || 0),
+    loss: summary.loss + (Number(item.lossM3) || 0),
+    net: summary.net + (Number(item.netM3) || 0)
+  }), { gain: 0, loss: 0, net: 0 });
+  els.volumeMetricGrid.classList.remove("is-hidden");
+  els.volumeMetricGrid.hidden = false;
+  els.volumeMethod.hidden = false;
+  els.volumeNarrative.hidden = false;
+  els.volumeAreaGrid.hidden = false;
+  els.volumeMetricGrid.innerHTML = [
+    metric("Monitored sandbars", String(polygons.length), area.overviewCode),
+    metric("Total gain", formatVolume(totals.gain), "Recovered F-to-G source record"),
+    metric("Total loss", formatVolume(totals.loss), "Recovered F-to-G source record"),
+    metric("Net change", formatVolume(totals.net), "Scientific review pending")
+  ].join("");
+  els.volumeMethod.innerHTML = [
+    detail("Comparison pair", "Survey Round 6 compared with Scan 7."),
+    detail("Calculation method", areaDataset.method || "Existing downstream F-to-G volumetric comparison recovery."),
+    detail("Review status", "Recovered numerical values are visible for local acceptance only. They are not scientifically approved or customer-published.")
+  ].join("");
+  els.volumeNarrative.innerHTML = detail(
+    "Scientific review required",
+    "These are existing downstream gain, loss and net figures. They have not been recalculated for this candidate; the recorded matching-cell percentages remain attached to each monitoring zone."
+  );
+  els.volumeAreaGrid.innerHTML = polygons.map((item) => `
+    <article class="card">
+      <div class="volume-card__meta">
+        <div>
+          <p class="muted">${escapeHtml(area.overviewCode)} - recovered F-to-G statistic</p>
+          <h3>${escapeHtml(item.label)}</h3>
+        </div>
+        <span class="chip">${escapeHtml(item.confidence || "Scientific review pending")}</span>
+      </div>
+      <div class="volume-card__grid">
+        <div class="volume-mini volume-mini--gain"><span class="muted">Gain</span><strong>${escapeHtml(formatVolume(item.gainM3))}</strong></div>
+        <div class="volume-mini volume-mini--loss"><span class="muted">Loss</span><strong>${escapeHtml(formatVolume(item.lossM3))}</strong></div>
+        <div class="volume-mini volume-mini--net"><span class="muted">Net</span><strong>${escapeHtml(formatVolume(item.netM3))}</strong></div>
+      </div>
+      <p>${escapeHtml(item.summary || "Existing downstream statistic awaiting scientific review.")}</p>
+    </article>
+  `).join("");
+}
+
 async function renderVolume() {
   const project = currentProject();
   const currentAreaSelection = currentArea();
@@ -3352,7 +3415,10 @@ async function renderVolume() {
   const reviewToken = window.__localVolumeToken = (window.__localVolumeToken || 0) + 1;
   const stillCurrent = () => window.__localVolumeToken === reviewToken && state.surveyId + ':' + currentArea()?.id === reviewKey;
   if(window.__localVolumeKey !== reviewKey){window.__localVolumeKey=reviewKey;renderVolumeReferenceGallery([]);document.getElementById('volumeViewerFrame')?.removeAttribute('src');const v=document.getElementById('volumeViewerPanel');if(v)v.style.visibility='hidden';const summary=document.getElementById('volumeSummary');if(summary)summary.textContent='Loading the selected survey and area…';}
-  const area8Blocked = currentAreaSelection?.id === "area8";
+  const recoveredScan7Volume = project.volumeChangeComparisons?.[state.surveyId]?.areas?.[currentAreaSelection?.id] || null;
+  const isArea8 = currentAreaSelection?.id === "area8";
+  const hasRecoveredScan7Volume = Array.isArray(recoveredScan7Volume?.polygons) && recoveredScan7Volume.polygons.length > 0;
+  const area8Blocked = isArea8 && !hasRecoveredScan7Volume;
   document.documentElement.dataset.localVolumeSafety = area8Blocked ? "area8" : "clear";
   const reviewMissingScan6 = state.surveyId === 'scan_06' && ['area1','area2','area3','area4','area5','area6','area7'].includes(currentAreaSelection?.id) && !project.volumeChangeComparisons?.scan_06?.areas?.[currentAreaSelection.id];
   for(const id of ['volumeViewerPanel','volumeTrendPanel','volumeReferencePanel','volumeGuidancePanels','volumeRolloutPanel','volumeMetricGrid']) { const el=document.getElementById(id);if(el)el.style.display=reviewMissingScan6?'none':''; }
@@ -3360,8 +3426,39 @@ async function renderVolume() {
   if(notice){notice.hidden=state.surveyId!=='scan_06';notice.textContent=reviewMissingScan6?'Survey 6 volume comparison unavailable or pending source review for this area. Standard survey imagery remains available.':'Local review: shown figures use the explicitly named comparison interval. Area 1 and Area 2 Survey 5-to-6 maps are available; other Survey 5-to-6 maps remain under review. Area 2 Survey B is unavailable; Area 1 A-to-B covers Dunes only. The hosted 3D viewer is unchanged.';}
   if(reviewMissingScan6){document.getElementById('volumeViewerFrame')?.removeAttribute('src');document.getElementById('volumeSummary').textContent='Survey 6 comparison unavailable or pending review.';try{renderVolumeQuickAreas(liveVolumeAreaIds(project),currentAreaSelection.id)}catch(_){}return;}
 
+  // Areas 6 and 7 are explicitly outside the volumetric and trend workflow.
+  // Resolve that state before any asynchronous lookups so a previous area's
+  // figures can never remain visible while the new area is loading.
+  if (["area6", "area7"].includes(currentAreaSelection?.id)) {
+    document.getElementById("volumeViewerFrame")?.removeAttribute("src");
+    const viewerPanel = document.getElementById("volumeViewerPanel");
+    if (viewerPanel) viewerPanel.classList.add("is-hidden");
+    renderVolumeQuickAreas(liveVolumeAreaIds(project), currentAreaSelection.id);
+    renderVolumeReferenceGallery([]);
+    els.volumeMetricGrid.classList.add("is-hidden");
+    els.volumeMetricGrid.innerHTML = "";
+    els.volumeTrendPanel.classList.remove("is-hidden");
+    els.volumeTrendBody.innerHTML = `
+      <div class="volume-unavailable-state">
+        <article class="volume-unavailable-callout">
+          <span class="eyebrow">Change Analysis Not Available</span>
+          <h3>Volumetric and trend processing are not provided for this area.</h3>
+          <p>${escapeHtml(currentAreaSelection.label)} remains available for its approved survey imagery and cross-sections.</p>
+        </article>
+        <div class="volume-unavailable-grid">${renderVolumeLiveAreaCards(liveVolumeAreaIds(project))}</div>
+      </div>
+    `;
+    els.volumeSandboxBanner.innerHTML = `<strong>No volumetric or trend result for this area</strong><p>Areas 6 and 7 are intentionally excluded from volumetric and trend processing.</p>`;
+    els.volumeSummary.textContent = `${currentAreaSelection.label} has no volumetric or trend result in this release.`;
+    els.volumeImageSummary.textContent = "Survey imagery and cross-sections remain available through their respective views.";
+    els.volumeMethod.innerHTML = "";
+    els.volumeNarrative.innerHTML = "";
+    els.volumeAreaGrid.innerHTML = "";
+    return;
+  }
+
   // Withhold the entire Area 8 volume panel while the historical E-F provenance is unsafe.
-  if (area8Blocked) {
+  if (isArea8) {
     document.getElementById("volumeViewerFrame")?.removeAttribute("src");
     try { renderVolumeQuickAreas(liveVolumeAreaIds(project), currentAreaSelection.id); } catch (_) {}
     // Clear the prior area immediately while these reference maps load.
@@ -3379,6 +3476,21 @@ async function renderVolume() {
     ]);
     els.volumeImageSummary.textContent = "Historical reference maps are preliminary: survey registration, surface classification and reporting boundaries remain under review.";
     renderVolumeReferenceGallery(area8Cards, { grouped: true });
+    renderRecoveredVolumeReview(currentAreaSelection, recoveredScan7Volume);
+    if (hasRecoveredScan7Volume) {
+      const viewerPanel = document.getElementById("volumeViewerPanel");
+      const viewerFrame = document.getElementById("volumeViewerFrame");
+      if (viewerPanel && viewerFrame) {
+        viewerPanel.classList.remove("is-hidden");
+        viewerPanel.style.visibility = "";
+        document.getElementById("volumeViewerTitle").textContent = "Area 8 historic and Scan 7 comparison viewer";
+        document.getElementById("volumeViewerSummary").textContent = "Use the preserved customer viewer to inspect the available historical and Scan 7 comparison pairs. It is visual evidence only while scientific review remains pending.";
+        document.getElementById("volumeViewerGuide").innerHTML = `<div class="notice-banner" role="note"><strong>Review status:</strong> the viewer has been restored from the established customer package. Its Scan 7 comparisons are not scientifically approved or customer-published.</div>`;
+        viewerFrame.style.minHeight = "820px";
+        viewerFrame.parentElement.style.minHeight = "820px";
+        viewerFrame.src = "/public/projects/padstow-estuary/viewer-area8-local/index.html?embed=1";
+      }
+    }
     return;
   }
 
@@ -3426,7 +3538,21 @@ async function renderVolume() {
   const previewCaption = areaDataset?.previewCaption
     || "This first preview places the measured change map over the latest aerial image so people can see where the monitored sandbar appears to be building up or wearing away inside the measured zone.";
   const hostedViewerUrl = areaDataset?.viewerEmbedUrl || "";
-  const viewerEmbedUrl = hostedViewerUrl && ["area1", "area2", "area3", "area4"].includes(area.id) ? `/public/projects/padstow-estuary/viewer-${area.id}-local/index.html?embed=1` : hostedViewerUrl;
+  // The local shells provide the recovered Scan 7 scene indexes, while the
+  // already-hosted historical payloads remain on their established lightweight
+  // viewer origins. Area 5 shares the Area 3 shell because both use that same
+  // established hosted asset origin.
+  const localViewerByArea = {
+    area1: "/public/projects/padstow-estuary/viewer-area1-local/index.html?embed=1",
+    area2: "/public/projects/padstow-estuary/viewer-area2-local/index.html?embed=1",
+    area3: "/public/projects/padstow-estuary/viewer-area3-local/index.html?embed=1",
+    area4: "/public/projects/padstow-estuary/viewer-area4-local/index.html?embed=1",
+    area5: "/public/projects/padstow-estuary/viewer-area3-local/index.html?embed=1&area=area5",
+    area8: "/public/projects/padstow-estuary/viewer-area8-local/index.html?embed=1"
+  };
+  const viewerEmbedUrl = (hostedViewerUrl || hasRecoveredScan7Volume)
+    ? (localViewerByArea[area.id] || hostedViewerUrl)
+    : "";
   const viewerTitle = areaDataset?.viewerTitle || "Area Change Viewer";
   const viewerSummary = areaDataset?.viewerSummary
     || "Explore the tested area in 3D, then use the figures and supporting maps alongside it to interpret where material appears to have been gained or lost.";
@@ -3625,6 +3751,27 @@ async function renderVolume() {
         : "Viewer details will appear here once the viewer metadata has been entered.")
     ].join("");
   };
+
+  if (hasRecoveredScan7Volume) {
+    // Preserve the historical maps and qualified interactive viewer as
+    // context, while retaining the explicit scientific-review boundary for
+    // the recovered F-to-G numerical records.
+    setVolumeUnsupportedAreaLayout(false);
+    renderVolumeQuickAreas(liveAreaIds, currentAreaSelection.id);
+    setViewerState(Boolean(viewerEmbedUrl));
+    els.volumeTrendPanel.classList.add("is-hidden");
+    state.volumeLightboxLegendItems = [];
+    els.volumeTrendBody.innerHTML = "";
+    renderVolumeReferenceGallery(allReferenceMaps, { grouped: true });
+    els.volumeSummary.textContent = `${area.label}: recovered Survey Round 6 to Scan 7 volumetric statistics are shown below for scientific review.`;
+    els.volumeImageSummary.textContent = "Historical comparison maps remain available as context. They do not constitute an approved Scan 7 trend result.";
+    els.volumeSandboxBanner.innerHTML = `
+      <strong>Scan 7 volumetric review</strong>
+      <p>Recovered F-to-G statistics are available for local acceptance only. Scientific approval and customer publication remain pending.</p>
+    `;
+    renderRecoveredVolumeReview(area, areaDataset);
+    return;
+  }
 
   const setTrendState = (data) => {
     els.volumeTrendPanel.classList.toggle("is-hidden", !data);
@@ -4092,6 +4239,12 @@ function updateArea(areaId) {
 }
 
 function areaSpecificSurveyDate(survey, area = currentArea()) {
+  const project = currentProject();
+  const areaAcquisitionDate = surveyOverrideKeys(project, survey?.id)
+    .find((key) => /^\d{4}-\d{2}-\d{2}$/.test(key) && project?.surveyAreaOverrides?.[key]?.[area?.id]);
+  if (areaAcquisitionDate) {
+    return formatDashboardDate(areaAcquisitionDate);
+  }
   if (survey?.id === "scan_06" && area?.id) {
     if (["area2", "area3", "area5", "area8"].includes(area.id)) return "12 Oct 2026";
     if (["area1", "area4", "area6", "area7"].includes(area.id)) return "29 Oct 2026";
@@ -4740,9 +4893,6 @@ function renderSectionProfileControls(profiles) {
   const areaId = currentArea()?.id;
   if (currentProject()?.id === "padstow-estuary" && areaId === "area2" && profiles.some((p) => p.survey.id === "2026-04-18" && p.rows.length)) {
     els.sectionProfileControls.insertAdjacentHTML("beforeend", '<p role="note" style="flex-basis:100%;margin:0">Survey 2: high tide affected coverage; this profile is for review, not a validated sediment comparison.</p>');
-  }
-  if (currentProject()?.id === "padstow-estuary" && ["area7", "area8"].includes(areaId) && profiles.some((p) => p.survey.id === "2026-09-10" && p.rows.length)) {
-    els.sectionProfileControls.insertAdjacentHTML("beforeend", '<p role="note" style="flex-basis:100%;margin:0">Survey 5 profile recovered from historical files; source and survey provenance remain under review.</p>');
   }
   els.sectionProfileControls.querySelectorAll("[data-section-profile-survey]").forEach((input) => {
     input.addEventListener("change", () => {

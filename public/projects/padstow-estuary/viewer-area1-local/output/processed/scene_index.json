@@ -12,9 +12,10 @@
         "C": "Survey Round 3 - 16 and 17 June 2026",
         "D": "Survey Round 4 - 15 and 16 July 2026",
         "E": "Survey Round 5 - 10 September 2026",
-        "F": "Survey Round 6 - 29 October 2026"
+        "F": "Survey Round 6 - 29 October 2026",
+        "G": "Survey Round 7 - 26 November 2026"
       },
-      "default_dataset_id": "c-f",
+      "default_dataset_id": "f-g",
       "datasets": [
         {
           "id": "a-b",
@@ -30,7 +31,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -65,7 +67,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -73,7 +76,7 @@
             "surface_m2": 139667.656878,
             "added_volume_m3": 12045.59001,
             "removed_volume_m3": 4708.566934,
-            "matching_cells_pct": 99.0,
+            "matching_cells_pct": 99,
             "raw": "Volume: 7,337.023076\nSurface: 139,667.656878\n----------------------\nAdded volume: (+)12,045.590010\nRemoved volume: (-)4,708.566934\n----------------------\nMatching cells: 99.0%\nNon-matching cells:\n    ground = 0.5%\n    ceil = 0.4%\nAverage neighbors per cell: 7.9 / 8.0"
           },
           "parts": [
@@ -100,7 +103,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -135,7 +139,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -170,7 +175,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -192,6 +198,42 @@
           }
         },
         {
+          "id": "a-g",
+          "label": "A-G",
+          "display_label": "Survey Round 1 - 22 and 23 March 2026 to Survey Round 7 - 26 November 2026",
+          "area_id": "area1",
+          "area_label": "Area 1",
+          "terrain_label": "Survey Round 3 base terrain",
+          "description": "Survey Round 1 - 22 and 23 March 2026 to Survey Round 7 - 26 November 2026 sediment change for Area 1.",
+          "survey_labels": {
+            "A": "Survey Round 1 - 22 and 23 March 2026",
+            "B": "Survey Round 2 - 18 and 19 April 2026",
+            "C": "Survey Round 3 - 16 and 17 June 2026",
+            "D": "Survey Round 4 - 15 and 16 July 2026",
+            "E": "Survey Round 5 - 10 September 2026",
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
+          },
+          "subarea_label": null,
+          "stats": {
+            "net_volume_m3": 226.374589,
+            "surface_m2": 137957.586916,
+            "added_volume_m3": 11132.043424,
+            "removed_volume_m3": 10905.668836,
+            "matching_cells_pct": 97.8,
+            "raw": "Volume: 226.374589\nSurface: 137,957.586916\n----------------------\nAdded volume: (+)11,132.043424\nRemoved volume: (-)10,905.668836\n----------------------\nMatching cells: 97.8%\nNon-matching cells:\n    ground = 1.7%\n    ceil = 0.4%\nAverage neighbors per cell: 7.8 / 8.0"
+          },
+          "parts": [
+            "dunes"
+          ],
+          "paths": {
+            "metadata": "area1/a-g/scene_metadata.json",
+            "draped": "area1/a-g/change_overlay_draped.ply",
+            "true_z": "area1/a-g/change_overlay_true_z.ply",
+            "site_map": "area1/a-g/site_underlay.png"
+          }
+        },
+        {
           "id": "b-c",
           "label": "B-C",
           "display_label": "Survey Round 2 - 18 and 19 April 2026 to Survey Round 3 - 16 and 17 June 2026",
@@ -205,7 +247,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -242,7 +285,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -279,7 +323,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -316,7 +361,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -340,6 +386,44 @@
           }
         },
         {
+          "id": "b-g",
+          "label": "B-G",
+          "display_label": "Survey Round 2 - 18 and 19 April 2026 to Survey Round 7 - 26 November 2026",
+          "area_id": "area1",
+          "area_label": "Area 1",
+          "terrain_label": "Survey Round 3 base terrain",
+          "description": "Survey Round 2 - 18 and 19 April 2026 to Survey Round 7 - 26 November 2026 sediment change for Area 1.",
+          "survey_labels": {
+            "A": "Survey Round 1 - 22 and 23 March 2026",
+            "B": "Survey Round 2 - 18 and 19 April 2026",
+            "C": "Survey Round 3 - 16 and 17 June 2026",
+            "D": "Survey Round 4 - 15 and 16 July 2026",
+            "E": "Survey Round 5 - 10 September 2026",
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
+          },
+          "subarea_label": null,
+          "stats": {
+            "net_volume_m3": -5493.729813000001,
+            "surface_m2": 403070.990992,
+            "added_volume_m3": 23231.977041,
+            "removed_volume_m3": 28725.706855,
+            "matching_cells_pct": 91.18938085845805,
+            "raw": "Area1_Dunes_B_vs_G_volume_stats\nVolume: -3,965.816307\nSurface: 138,309.216909\n----------------------\nAdded volume: (+)6,764.731084\nRemoved volume: (-)10,730.547392\n----------------------\nMatching cells: 98.1%\nNon-matching cells:\n    ground = 1.7%\n    ceil = 0.2%\nAverage neighbors per cell: 7.8 / 8.0\n\nArea1_Hawkers_B_vs_G_volume_stats\nVolume: 9,862.457020\nSurface: 134,191.637001\n----------------------\nAdded volume: (+)12,560.073142\nRemoved volume: (-)2,697.616122\n----------------------\nMatching cells: 93.3%\nNon-matching cells:\n    ground = 6.1%\n    ceil = 0.6%\nAverage neighbors per cell: 7.8 / 8.0\n\nArea1_Tregirls_B_vs_G_volume_stats\nVolume: -11,390.370526\nSurface: 130,570.137082\n----------------------\nAdded volume: (+)3,907.172815\nRemoved volume: (-)15,297.543341\n----------------------\nMatching cells: 81.7%\nNon-matching cells:\n    ground = 17.7%\n    ceil = 0.6%\nAverage neighbors per cell: 7.7 / 8.0"
+          },
+          "parts": [
+            "dunes",
+            "hawkers",
+            "tregirls"
+          ],
+          "paths": {
+            "metadata": "area1/b-g/scene_metadata.json",
+            "draped": "area1/b-g/change_overlay_draped.ply",
+            "true_z": "area1/b-g/change_overlay_true_z.ply",
+            "site_map": "area1/b-g/site_underlay.png"
+          }
+        },
+        {
           "id": "c-d",
           "label": "C-D",
           "display_label": "Survey Round 3 - 16 and 17 June 2026 to Survey Round 4 - 15 and 16 July 2026",
@@ -353,7 +437,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -390,7 +475,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -427,7 +513,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -451,6 +538,44 @@
           }
         },
         {
+          "id": "c-g",
+          "label": "C-G",
+          "display_label": "Survey Round 3 - 16 and 17 June 2026 to Survey Round 7 - 26 November 2026",
+          "area_id": "area1",
+          "area_label": "Area 1",
+          "terrain_label": "Survey Round 3 base terrain",
+          "description": "Survey Round 3 - 16 and 17 June 2026 to Survey Round 7 - 26 November 2026 sediment change for Area 1.",
+          "survey_labels": {
+            "A": "Survey Round 1 - 22 and 23 March 2026",
+            "B": "Survey Round 2 - 18 and 19 April 2026",
+            "C": "Survey Round 3 - 16 and 17 June 2026",
+            "D": "Survey Round 4 - 15 and 16 July 2026",
+            "E": "Survey Round 5 - 10 September 2026",
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
+          },
+          "subarea_label": null,
+          "stats": {
+            "net_volume_m3": -8040.504766,
+            "surface_m2": 403340.080984,
+            "added_volume_m3": 22782.328334,
+            "removed_volume_m3": 30822.833101,
+            "matching_cells_pct": 91.1219498959315,
+            "raw": "Area1_Dunes_C_vs_G_volume_stats\nVolume: -6,978.723650\nSurface: 137,824.546919\n----------------------\nAdded volume: (+)5,527.123470\nRemoved volume: (-)12,505.847120\n----------------------\nMatching cells: 97.7%\nNon-matching cells:\n    ground = 1.7%\n    ceil = 0.5%\nAverage neighbors per cell: 7.8 / 8.0\n\nArea1_Hawkers_C_vs_G_volume_stats\nVolume: 12,568.358649\nSurface: 134,130.727002\n----------------------\nAdded volume: (+)14,566.081736\nRemoved volume: (-)1,997.723088\n----------------------\nMatching cells: 93.2%\nNon-matching cells:\n    ground = 6.1%\n    ceil = 0.7%\nAverage neighbors per cell: 7.8 / 8.0\n\nArea1_Tregirls_C_vs_G_volume_stats\nVolume: -13,630.139765\nSurface: 131,384.807063\n----------------------\nAdded volume: (+)2,689.123128\nRemoved volume: (-)16,319.262893\n----------------------\nMatching cells: 82.1%\nNon-matching cells:\n    ground = 17.8%\n    ceil = 0.1%\nAverage neighbors per cell: 7.7 / 8.0"
+          },
+          "parts": [
+            "dunes",
+            "hawkers",
+            "tregirls"
+          ],
+          "paths": {
+            "metadata": "area1/c-g/scene_metadata.json",
+            "draped": "area1/c-g/change_overlay_draped.ply",
+            "true_z": "area1/c-g/change_overlay_true_z.ply",
+            "site_map": "area1/c-g/site_underlay.png"
+          }
+        },
+        {
           "id": "d-e",
           "label": "D-E",
           "display_label": "Survey Round 4 - 15 and 16 July 2026 to Survey Round 5 - 10 September 2026",
@@ -464,7 +589,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -501,7 +627,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -525,6 +652,44 @@
           }
         },
         {
+          "id": "d-g",
+          "label": "D-G",
+          "display_label": "Survey Round 4 - 15 and 16 July 2026 to Survey Round 7 - 26 November 2026",
+          "area_id": "area1",
+          "area_label": "Area 1",
+          "terrain_label": "Survey Round 3 base terrain",
+          "description": "Survey Round 4 - 15 and 16 July 2026 to Survey Round 7 - 26 November 2026 sediment change for Area 1.",
+          "survey_labels": {
+            "A": "Survey Round 1 - 22 and 23 March 2026",
+            "B": "Survey Round 2 - 18 and 19 April 2026",
+            "C": "Survey Round 3 - 16 and 17 June 2026",
+            "D": "Survey Round 4 - 15 and 16 July 2026",
+            "E": "Survey Round 5 - 10 September 2026",
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
+          },
+          "subarea_label": null,
+          "stats": {
+            "net_volume_m3": -842.6057680000008,
+            "surface_m2": 435925.25025599997,
+            "added_volume_m3": 12024.810015000001,
+            "removed_volume_m3": 12867.415781,
+            "matching_cells_pct": 81.38841798710621,
+            "raw": "Area1_Dunes_D_vs_G_volume_stats\nVolume: -3,935.602179\nSurface: 137,877.516918\n----------------------\nAdded volume: (+)2,143.196533\nRemoved volume: (-)6,078.798711\n----------------------\nMatching cells: 97.8%\nNon-matching cells:\n    ground = 1.7%\n    ceil = 0.5%\nAverage neighbors per cell: 7.8 / 8.0\n\nArea1_Hawkers_D_vs_G_volume_stats\nVolume: 8,504.445053\nSurface: 141,259.046843\n----------------------\nAdded volume: (+)9,536.045480\nRemoved volume: (-)1,031.600427\n----------------------\nMatching cells: 98.1%\nNon-matching cells:\n    ground = 1.2%\n    ceil = 0.7%\nAverage neighbors per cell: 7.9 / 8.0\n\nArea1_Tregirls_D_vs_G_volume_stats\nVolume: -5,411.448642\nSurface: 156,788.686495\n----------------------\nAdded volume: (+)345.568002\nRemoved volume: (-)5,757.016643\n----------------------\nMatching cells: 51.9%\nNon-matching cells:\n    ground = 1.0%\n    ceil = 47.1%\nAverage neighbors per cell: 7.8 / 8.0"
+          },
+          "parts": [
+            "dunes",
+            "hawkers",
+            "tregirls"
+          ],
+          "paths": {
+            "metadata": "area1/d-g/scene_metadata.json",
+            "draped": "area1/d-g/change_overlay_draped.ply",
+            "true_z": "area1/d-g/change_overlay_true_z.ply",
+            "site_map": "area1/d-g/site_underlay.png"
+          }
+        },
+        {
           "id": "e-f",
           "label": "E-F",
           "display_label": "Survey Round 5 - 10 September 2026 to Survey Round 6 - 29 October 2026",
@@ -538,7 +703,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -559,6 +725,82 @@
             "draped": "area1/e-f/change_overlay_draped.ply",
             "true_z": "area1/e-f/change_overlay_true_z.ply",
             "site_map": "area1/e-f/site_underlay.png"
+          }
+        },
+        {
+          "id": "e-g",
+          "label": "E-G",
+          "display_label": "Survey Round 5 - 10 September 2026 to Survey Round 7 - 26 November 2026",
+          "area_id": "area1",
+          "area_label": "Area 1",
+          "terrain_label": "Survey Round 3 base terrain",
+          "description": "Survey Round 5 - 10 September 2026 to Survey Round 7 - 26 November 2026 sediment change for Area 1.",
+          "survey_labels": {
+            "A": "Survey Round 1 - 22 and 23 March 2026",
+            "B": "Survey Round 2 - 18 and 19 April 2026",
+            "C": "Survey Round 3 - 16 and 17 June 2026",
+            "D": "Survey Round 4 - 15 and 16 July 2026",
+            "E": "Survey Round 5 - 10 September 2026",
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
+          },
+          "subarea_label": null,
+          "stats": {
+            "net_volume_m3": -14923.470772,
+            "surface_m2": 417318.020673,
+            "added_volume_m3": 9138.143494,
+            "removed_volume_m3": 24061.614267,
+            "matching_cells_pct": 79.44708002196458,
+            "raw": "Area1_Dunes_E_vs_G_volume_stats\nVolume: -5,408.507136\nSurface: 136,342.796953\n----------------------\nAdded volume: (+)5,362.226084\nRemoved volume: (-)10,770.733220\n----------------------\nMatching cells: 96.7%\nNon-matching cells:\n    ground = 1.7%\n    ceil = 1.6%\nAverage neighbors per cell: 7.7 / 8.0\n\nArea1_Hawkers_E_vs_G_volume_stats\nVolume: -2,332.679579\nSurface: 137,725.136922\n----------------------\nAdded volume: (+)1,775.002877\nRemoved volume: (-)4,107.682457\n----------------------\nMatching cells: 95.7%\nNon-matching cells:\n    ground = 1.1%\n    ceil = 3.2%\nAverage neighbors per cell: 7.8 / 8.0\n\nArea1_Tregirls_E_vs_G_volume_stats\nVolume: -7,182.284057\nSurface: 143,250.086798\n----------------------\nAdded volume: (+)2,000.914533\nRemoved volume: (-)9,183.198590\n----------------------\nMatching cells: 47.4%\nNon-matching cells:\n    ground = 0.9%\n    ceil = 51.6%\nAverage neighbors per cell: 7.6 / 8.0"
+          },
+          "parts": [
+            "dunes",
+            "hawkers",
+            "tregirls"
+          ],
+          "paths": {
+            "metadata": "area1/e-g/scene_metadata.json",
+            "draped": "area1/e-g/change_overlay_draped.ply",
+            "true_z": "area1/e-g/change_overlay_true_z.ply",
+            "site_map": "area1/e-g/site_underlay.png"
+          }
+        },
+        {
+          "id": "f-g",
+          "label": "F-G",
+          "display_label": "Survey Round 6 - 29 October 2026 to Survey Round 7 - 26 November 2026",
+          "area_id": "area1",
+          "area_label": "Area 1",
+          "terrain_label": "Survey Round 3 base terrain",
+          "description": "Survey Round 6 - 29 October 2026 to Survey Round 7 - 26 November 2026 sediment change for Area 1.",
+          "survey_labels": {
+            "A": "Survey Round 1 - 22 and 23 March 2026",
+            "B": "Survey Round 2 - 18 and 19 April 2026",
+            "C": "Survey Round 3 - 16 and 17 June 2026",
+            "D": "Survey Round 4 - 15 and 16 July 2026",
+            "E": "Survey Round 5 - 10 September 2026",
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
+          },
+          "subarea_label": null,
+          "stats": {
+            "net_volume_m3": -17122.906541,
+            "surface_m2": 410911.66081499995,
+            "added_volume_m3": 16839.2885,
+            "removed_volume_m3": 33962.195041,
+            "matching_cells_pct": 79.36055899550246,
+            "raw": "Area1_Dunes_F_vs_G_volume_stats\nVolume: -12,142.438339\nSurface: 136,570.806947\n----------------------\nAdded volume: (+)6,397.257410\nRemoved volume: (-)18,539.695749\n----------------------\nMatching cells: 96.9%\nNon-matching cells:\n    ground = 1.7%\n    ceil = 1.4%\nAverage neighbors per cell: 7.7 / 8.0\n\nArea1_Hawkers_F_vs_G_volume_stats\nVolume: 2,933.765351\nSurface: 137,870.776918\n----------------------\nAdded volume: (+)7,270.838564\nRemoved volume: (-)4,337.073213\n----------------------\nMatching cells: 95.8%\nNon-matching cells:\n    ground = 1.2%\n    ceil = 3.0%\nAverage neighbors per cell: 7.8 / 8.0\n\nArea1_Tregirls_F_vs_G_volume_stats\nVolume: -7,914.233553\nSurface: 136,470.076950\n----------------------\nAdded volume: (+)3,171.192526\nRemoved volume: (-)11,085.426079\n----------------------\nMatching cells: 45.2%\nNon-matching cells:\n    ground = 0.9%\n    ceil = 53.9%\nAverage neighbors per cell: 7.7 / 8.0"
+          },
+          "parts": [
+            "dunes",
+            "hawkers",
+            "tregirls"
+          ],
+          "paths": {
+            "metadata": "area1/f-g/scene_metadata.json",
+            "draped": "area1/f-g/change_overlay_draped.ply",
+            "true_z": "area1/f-g/change_overlay_true_z.ply",
+            "site_map": "area1/f-g/site_underlay.png"
           }
         }
       ]

@@ -29,7 +29,17 @@ const probeReadoutEl = document.querySelector('#probe-readout');
 const resetCameraEl = document.querySelector('#reset-camera');
 const overviewCameraEl = document.querySelector('#overview-camera');
 const fullscreenEl = document.querySelector('#fullscreen');
-const assetUrl = (path) => new URL(path, path.endsWith('/scene_index.json') ? window.location.href : 'https://area8.vercel.app/').toString();
+// Resolve the vetted historic package from the approved customer-delivery
+// release. This keeps the large processed payload out of the application
+// checkout while retaining the established Area 8 viewer controls.
+const assetUrl = (path) => {
+  if (path.endsWith('/scene_index.json')) return new URL(path, window.location.href).toString();
+  const localPrefix = './output/processed/';
+  if (path.startsWith(localPrefix)) {
+    return new URL(`/api/historic-viewer-assets/area8/${path.slice(localPrefix.length)}`, window.location.origin).toString();
+  }
+  return new URL(path, window.location.href).toString();
+};
 const embeddedMode =
   new URLSearchParams(window.location.search).get('embed') === '1' ||
   window.self !== window.top;

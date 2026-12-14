@@ -12,9 +12,10 @@
         "C": "Survey Round 3 - 16 and 17 June 2026",
         "D": "Survey Round 4 - 15 and 16 July 2026",
         "E": "Survey Round 5 - 10 September 2026",
-        "F": "Survey Round 6 - 29 October 2026"
+        "F": "Survey Round 6 - 29 October 2026",
+        "G": "Survey Round 7 - 26 November 2026"
       },
-      "default_dataset_id": "c-f",
+      "default_dataset_id": "f-g",
       "datasets": [
         {
           "id": "a-b",
@@ -30,7 +31,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -67,7 +69,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -104,7 +107,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -141,7 +145,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -179,7 +184,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -203,6 +209,44 @@
           }
         },
         {
+          "id": "a-g",
+          "label": "A-G",
+          "display_label": "Survey Round 1 - 22 and 23 March 2026 to Survey Round 7 - 26 November 2026",
+          "area_id": "area4",
+          "area_label": "Area 4",
+          "terrain_label": "Survey Round 3 base terrain",
+          "description": "Survey Round 1 - 22 and 23 March 2026 to Survey Round 7 - 26 November 2026 sediment change for Area 4.",
+          "survey_labels": {
+            "A": "Survey Round 1 - 22 and 23 March 2026",
+            "B": "Survey Round 2 - 18 and 19 April 2026",
+            "C": "Survey Round 3 - 16 and 17 June 2026",
+            "D": "Survey Round 4 - 15 and 16 July 2026",
+            "E": "Survey Round 5 - 10 September 2026",
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
+          },
+          "subarea_label": null,
+          "stats": {
+            "net_volume_m3": -18915.832315000003,
+            "surface_m2": 663249.005176,
+            "added_volume_m3": 54314.846574,
+            "removed_volume_m3": 73230.678889,
+            "matching_cells_pct": 95.56123932757566,
+            "raw": "Area4_Beach_A_vs_G_volume_stats\nVolume: 1,968.801723\nSurface: 148,415.226683\n----------------------\nAdded volume: (+)8,228.710758\nRemoved volume: (-)6,259.909035\n----------------------\nMatching cells: 93.9%\nNon-matching cells:\n    ground = 4.8%\n    ceil = 1.3%\nAverage neighbors per cell: 7.8 / 8.0\n\nArea4_Iron_Bridge_A_vs_G_volume_stats\nVolume: 1,433.109326\nSurface: 324,063.332757\n----------------------\nAdded volume: (+)23,618.707694\nRemoved volume: (-)22,185.598368\n----------------------\nMatching cells: 97.3%\nNon-matching cells:\n    ground = 1.9%\n    ceil = 0.8%\nAverage neighbors per cell: 7.8 / 8.0\n\nArea4_Padstow_A_vs_G_volume_stats\nVolume: -22,317.743364\nSurface: 190,770.445736\n----------------------\nAdded volume: (+)22,467.428122\nRemoved volume: (-)44,785.171486\n----------------------\nMatching cells: 93.9%\nNon-matching cells:\n    ground = 5.2%\n    ceil = 0.9%\nAverage neighbors per cell: 7.8 / 8.0"
+          },
+          "parts": [
+            "beach",
+            "iron bridge",
+            "padstow"
+          ],
+          "paths": {
+            "metadata": "area4/a-g/scene_metadata.json",
+            "draped": "area4/a-g/change_overlay_draped.ply",
+            "true_z": "area4/a-g/change_overlay_true_z.ply",
+            "site_map": "area4/a-g/site_underlay.png"
+          }
+        },
+        {
           "id": "b-c",
           "label": "B-C",
           "display_label": "Survey Round 2 - 18 and 19 April 2026 to Survey Round 3 - 16 and 17 June 2026",
@@ -216,7 +260,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -253,7 +298,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -290,7 +336,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -328,7 +375,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -352,6 +400,44 @@
           }
         },
         {
+          "id": "b-g",
+          "label": "B-G",
+          "display_label": "Survey Round 2 - 18 and 19 April 2026 to Survey Round 7 - 26 November 2026",
+          "area_id": "area4",
+          "area_label": "Area 4",
+          "terrain_label": "Survey Round 3 base terrain",
+          "description": "Survey Round 2 - 18 and 19 April 2026 to Survey Round 7 - 26 November 2026 sediment change for Area 4.",
+          "survey_labels": {
+            "A": "Survey Round 1 - 22 and 23 March 2026",
+            "B": "Survey Round 2 - 18 and 19 April 2026",
+            "C": "Survey Round 3 - 16 and 17 June 2026",
+            "D": "Survey Round 4 - 15 and 16 July 2026",
+            "E": "Survey Round 5 - 10 September 2026",
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
+          },
+          "subarea_label": null,
+          "stats": {
+            "net_volume_m3": 39383.987273000006,
+            "surface_m2": 667224.7350860001,
+            "added_volume_m3": 95457.15173,
+            "removed_volume_m3": 56073.164455,
+            "matching_cells_pct": 96.1165990110528,
+            "raw": "Area4_Beach_B_vs_G_volume_stats\nVolume: 13,431.593428\nSurface: 150,418.056638\n----------------------\nAdded volume: (+)15,503.498169\nRemoved volume: (-)2,071.904740\n----------------------\nMatching cells: 95.1%\nNon-matching cells:\n    ground = 4.9%\n    ceil = 0.1%\nAverage neighbors per cell: 7.9 / 8.0\n\nArea4_Iron_Bridge_B_vs_G_volume_stats\nVolume: 52,647.765889\nSurface: 325,020.212735\n----------------------\nAdded volume: (+)58,212.957161\nRemoved volume: (-)5,565.191272\n----------------------\nMatching cells: 97.6%\nNon-matching cells:\n    ground = 1.9%\n    ceil = 0.5%\nAverage neighbors per cell: 7.8 / 8.0\n\nArea4_Padstow_B_vs_G_volume_stats\nVolume: -26,695.372044\nSurface: 191,786.465713\n----------------------\nAdded volume: (+)21,740.696400\nRemoved volume: (-)48,436.068443\n----------------------\nMatching cells: 94.4%\nNon-matching cells:\n    ground = 5.2%\n    ceil = 0.4%\nAverage neighbors per cell: 7.8 / 8.0"
+          },
+          "parts": [
+            "beach",
+            "iron bridge",
+            "padstow"
+          ],
+          "paths": {
+            "metadata": "area4/b-g/scene_metadata.json",
+            "draped": "area4/b-g/change_overlay_draped.ply",
+            "true_z": "area4/b-g/change_overlay_true_z.ply",
+            "site_map": "area4/b-g/site_underlay.png"
+          }
+        },
+        {
           "id": "c-d",
           "label": "C-D",
           "display_label": "Survey Round 3 - 16 and 17 June 2026 to Survey Round 4 - 15 and 16 July 2026",
@@ -365,7 +451,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -402,7 +489,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -440,7 +528,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -464,6 +553,44 @@
           }
         },
         {
+          "id": "c-g",
+          "label": "C-G",
+          "display_label": "Survey Round 3 - 16 and 17 June 2026 to Survey Round 7 - 26 November 2026",
+          "area_id": "area4",
+          "area_label": "Area 4",
+          "terrain_label": "Survey Round 3 base terrain",
+          "description": "Survey Round 3 - 16 and 17 June 2026 to Survey Round 7 - 26 November 2026 sediment change for Area 4.",
+          "survey_labels": {
+            "A": "Survey Round 1 - 22 and 23 March 2026",
+            "B": "Survey Round 2 - 18 and 19 April 2026",
+            "C": "Survey Round 3 - 16 and 17 June 2026",
+            "D": "Survey Round 4 - 15 and 16 July 2026",
+            "E": "Survey Round 5 - 10 September 2026",
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
+          },
+          "subarea_label": null,
+          "stats": {
+            "net_volume_m3": -41018.140233,
+            "surface_m2": 667790.785074,
+            "added_volume_m3": 38933.665966,
+            "removed_volume_m3": 79951.80619999999,
+            "matching_cells_pct": 96.16634190078723,
+            "raw": "Area4_Beach_C_vs_G_volume_stats\nVolume: -3,562.957944\nSurface: 150,422.226638\n----------------------\nAdded volume: (+)5,670.223613\nRemoved volume: (-)9,233.181557\n----------------------\nMatching cells: 95.1%\nNon-matching cells:\n    ground = 4.9%\n    ceil = 0.1%\nAverage neighbors per cell: 7.9 / 8.0\n\nArea4_Iron_Bridge_C_vs_G_volume_stats\nVolume: -17,630.487469\nSurface: 325,530.692724\n----------------------\nAdded volume: (+)11,465.160492\nRemoved volume: (-)29,095.647961\n----------------------\nMatching cells: 97.7%\nNon-matching cells:\n    ground = 1.9%\n    ceil = 0.3%\nAverage neighbors per cell: 7.8 / 8.0\n\nArea4_Padstow_C_vs_G_volume_stats\nVolume: -19,824.694820\nSurface: 191,837.865712\n----------------------\nAdded volume: (+)21,798.281861\nRemoved volume: (-)41,622.976682\n----------------------\nMatching cells: 94.4%\nNon-matching cells:\n    ground = 5.2%\n    ceil = 0.4%\nAverage neighbors per cell: 7.8 / 8.0"
+          },
+          "parts": [
+            "beach",
+            "iron bridge",
+            "padstow"
+          ],
+          "paths": {
+            "metadata": "area4/c-g/scene_metadata.json",
+            "draped": "area4/c-g/change_overlay_draped.ply",
+            "true_z": "area4/c-g/change_overlay_true_z.ply",
+            "site_map": "area4/c-g/site_underlay.png"
+          }
+        },
+        {
           "id": "d-e",
           "label": "D-E",
           "display_label": "Survey Round 4 - 15 and 16 July 2026 to Survey Round 5 - 10 September 2026",
@@ -477,7 +604,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -515,7 +643,8 @@
             "C": "Survey Round 3 - 16 and 17 June 2026",
             "D": "Survey Round 4 - 15 and 16 July 2026",
             "E": "Survey Round 5 - 10 September 2026",
-            "F": "Survey Round 6 - 29 October 2026"
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
           },
           "subarea_label": null,
           "stats": {
@@ -536,6 +665,158 @@
             "draped": "area4/d-f/change_overlay_draped.ply",
             "true_z": "area4/d-f/change_overlay_true_z.ply",
             "site_map": "area4/d-f/site_underlay.png"
+          }
+        },
+        {
+          "id": "d-g",
+          "label": "D-G",
+          "display_label": "Survey Round 4 - 15 and 16 July 2026 to Survey Round 7 - 26 November 2026",
+          "area_id": "area4",
+          "area_label": "Area 4",
+          "terrain_label": "Survey Round 3 base terrain",
+          "description": "Survey Round 4 - 15 and 16 July 2026 to Survey Round 7 - 26 November 2026 sediment change for Area 4.",
+          "survey_labels": {
+            "A": "Survey Round 1 - 22 and 23 March 2026",
+            "B": "Survey Round 2 - 18 and 19 April 2026",
+            "C": "Survey Round 3 - 16 and 17 June 2026",
+            "D": "Survey Round 4 - 15 and 16 July 2026",
+            "E": "Survey Round 5 - 10 September 2026",
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
+          },
+          "subarea_label": null,
+          "stats": {
+            "net_volume_m3": -7399.747681000001,
+            "surface_m2": 657555.005303,
+            "added_volume_m3": 50226.143924,
+            "removed_volume_m3": 57625.891606,
+            "matching_cells_pct": 94.79169747498784,
+            "raw": "Area4_Beach_D_vs_G_volume_stats\nVolume: 5,802.742628\nSurface: 148,361.046684\n----------------------\nAdded volume: (+)9,564.857795\nRemoved volume: (-)3,762.115167\n----------------------\nMatching cells: 94.0%\nNon-matching cells:\n    ground = 4.6%\n    ceil = 1.4%\nAverage neighbors per cell: 7.7 / 8.0\n\nArea4_Iron_Bridge_D_vs_G_volume_stats\nVolume: 10,184.477432\nSurface: 319,979.242848\n----------------------\nAdded volume: (+)21,460.522896\nRemoved volume: (-)11,276.045464\n----------------------\nMatching cells: 96.1%\nNon-matching cells:\n    ground = 1.9%\n    ceil = 2.0%\nAverage neighbors per cell: 7.7 / 8.0\n\nArea4_Padstow_D_vs_G_volume_stats\nVolume: -23,386.967741\nSurface: 189,214.715771\n----------------------\nAdded volume: (+)19,200.763233\nRemoved volume: (-)42,587.730975\n----------------------\nMatching cells: 93.2%\nNon-matching cells:\n    ground = 5.1%\n    ceil = 1.7%\nAverage neighbors per cell: 7.7 / 8.0"
+          },
+          "parts": [
+            "beach",
+            "iron bridge",
+            "padstow"
+          ],
+          "paths": {
+            "metadata": "area4/d-g/scene_metadata.json",
+            "draped": "area4/d-g/change_overlay_draped.ply",
+            "true_z": "area4/d-g/change_overlay_true_z.ply",
+            "site_map": "area4/d-g/site_underlay.png"
+          }
+        },
+        {
+          "id": "e-f",
+          "label": "E-F",
+          "display_label": "Survey Round 5 - 10 September 2026 to Survey Round 6 - 29 October 2026",
+          "area_id": "area4",
+          "area_label": "Area 4",
+          "terrain_label": "Survey Round 3 base terrain",
+          "description": "Survey Round 5 - 10 September 2026 to Survey Round 6 - 29 October 2026 sediment change for Area 4.",
+          "survey_labels": {
+            "A": "Survey Round 1 - 22 and 23 March 2026",
+            "B": "Survey Round 2 - 18 and 19 April 2026",
+            "C": "Survey Round 3 - 16 and 17 June 2026",
+            "D": "Survey Round 4 - 15 and 16 July 2026",
+            "E": "Survey Round 5 - 10 September 2026",
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
+          },
+          "subarea_label": null,
+          "stats": {
+            "net_volume_m3": 14326.234534000005,
+            "surface_m2": 664298.365152,
+            "added_volume_m3": 68547.412717,
+            "removed_volume_m3": 54221.178184,
+            "matching_cells_pct": 95.87345976968908,
+            "raw": "Area4_Beach_E_vs_F_volume_stats\nVolume: 13,466.777357\nSurface: 151,488.276614\n----------------------\nAdded volume: (+)18,934.281641\nRemoved volume: (-)5,467.504284\n----------------------\nMatching cells: 95.9%\nNon-matching cells:\n    ground = 2.3%\n    ceil = 1.8%\nAverage neighbors per cell: 7.7 / 8.0\n\nArea4_Iron_Bridge_E_vs_F_volume_stats\nVolume: 37,275.723250\nSurface: 321,447.332815\n----------------------\nAdded volume: (+)42,205.894469\nRemoved volume: (-)4,930.171220\n----------------------\nMatching cells: 96.5%\nNon-matching cells:\n    ground = 1.4%\n    ceil = 2.0%\nAverage neighbors per cell: 7.7 / 8.0\n\nArea4_Padstow_E_vs_F_volume_stats\nVolume: -36,416.266073\nSurface: 191,362.755723\n----------------------\nAdded volume: (+)7,407.236607\nRemoved volume: (-)43,823.502680\n----------------------\nMatching cells: 94.8%\nNon-matching cells:\n    ground = 3.6%\n    ceil = 1.6%\nAverage neighbors per cell: 7.7 / 8.0"
+          },
+          "parts": [
+            "beach",
+            "iron bridge",
+            "padstow"
+          ],
+          "paths": {
+            "metadata": "area4/e-f/scene_metadata.json",
+            "draped": "area4/e-f/change_overlay_draped.ply",
+            "true_z": "area4/e-f/change_overlay_true_z.ply",
+            "site_map": "area4/e-f/site_underlay.png"
+          }
+        },
+        {
+          "id": "e-g",
+          "label": "E-G",
+          "display_label": "Survey Round 5 - 10 September 2026 to Survey Round 7 - 26 November 2026",
+          "area_id": "area4",
+          "area_label": "Area 4",
+          "terrain_label": "Survey Round 3 base terrain",
+          "description": "Survey Round 5 - 10 September 2026 to Survey Round 7 - 26 November 2026 sediment change for Area 4.",
+          "survey_labels": {
+            "A": "Survey Round 1 - 22 and 23 March 2026",
+            "B": "Survey Round 2 - 18 and 19 April 2026",
+            "C": "Survey Round 3 - 16 and 17 June 2026",
+            "D": "Survey Round 4 - 15 and 16 July 2026",
+            "E": "Survey Round 5 - 10 September 2026",
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
+          },
+          "subarea_label": null,
+          "stats": {
+            "net_volume_m3": -19100.795561,
+            "surface_m2": 657599.645302,
+            "added_volume_m3": 37020.85668,
+            "removed_volume_m3": 56121.652242,
+            "matching_cells_pct": 95.0093585510673,
+            "raw": "Area4_Beach_E_vs_G_volume_stats\nVolume: 4,607.233511\nSurface: 148,286.316686\n----------------------\nAdded volume: (+)8,914.333270\nRemoved volume: (-)4,307.099759\n----------------------\nMatching cells: 94.2%\nNon-matching cells:\n    ground = 4.4%\n    ceil = 1.4%\nAverage neighbors per cell: 7.7 / 8.0\n\nArea4_Iron_Bridge_E_vs_G_volume_stats\nVolume: 4,971.004439\nSurface: 319,982.272848\n----------------------\nAdded volume: (+)16,988.822698\nRemoved volume: (-)12,017.818260\n----------------------\nMatching cells: 96.1%\nNon-matching cells:\n    ground = 1.9%\n    ceil = 2.0%\nAverage neighbors per cell: 7.7 / 8.0\n\nArea4_Padstow_E_vs_G_volume_stats\nVolume: -28,679.033511\nSurface: 189,331.055768\n----------------------\nAdded volume: (+)11,117.700712\nRemoved volume: (-)39,796.734223\n----------------------\nMatching cells: 93.8%\nNon-matching cells:\n    ground = 4.6%\n    ceil = 1.6%\nAverage neighbors per cell: 7.7 / 8.0"
+          },
+          "parts": [
+            "beach",
+            "iron bridge",
+            "padstow"
+          ],
+          "paths": {
+            "metadata": "area4/e-g/scene_metadata.json",
+            "draped": "area4/e-g/change_overlay_draped.ply",
+            "true_z": "area4/e-g/change_overlay_true_z.ply",
+            "site_map": "area4/e-g/site_underlay.png"
+          }
+        },
+        {
+          "id": "f-g",
+          "label": "F-G",
+          "display_label": "Survey Round 6 - 29 October 2026 to Survey Round 7 - 26 November 2026",
+          "area_id": "area4",
+          "area_label": "Area 4",
+          "terrain_label": "Survey Round 3 base terrain",
+          "description": "Survey Round 6 - 29 October 2026 to Survey Round 7 - 26 November 2026 sediment change for Area 4.",
+          "survey_labels": {
+            "A": "Survey Round 1 - 22 and 23 March 2026",
+            "B": "Survey Round 2 - 18 and 19 April 2026",
+            "C": "Survey Round 3 - 16 and 17 June 2026",
+            "D": "Survey Round 4 - 15 and 16 July 2026",
+            "E": "Survey Round 5 - 10 September 2026",
+            "F": "Survey Round 6 - 29 October 2026",
+            "G": "Survey Round 7 - 26 November 2026"
+          },
+          "subarea_label": null,
+          "stats": {
+            "net_volume_m3": -38103.993655,
+            "surface_m2": 658981.105271,
+            "added_volume_m3": 18291.037511,
+            "removed_volume_m3": 56395.031166,
+            "matching_cells_pct": 95.79990279539416,
+            "raw": "Area4_Beach_F_vs_G_volume_stats\nVolume: -10,865.694716\nSurface: 148,226.336687\n----------------------\nAdded volume: (+)2,596.149760\nRemoved volume: (-)13,461.844476\n----------------------\nMatching cells: 94.7%\nNon-matching cells:\n    ground = 3.9%\n    ceil = 1.5%\nAverage neighbors per cell: 7.7 / 8.0\n\nArea4_Iron_Bridge_F_vs_G_volume_stats\nVolume: -32,328.928211\nSurface: 321,817.152807\n----------------------\nAdded volume: (+)2,559.640260\nRemoved volume: (-)34,888.568471\n----------------------\nMatching cells: 96.6%\nNon-matching cells:\n    ground = 1.9%\n    ceil = 1.5%\nAverage neighbors per cell: 7.7 / 8.0\n\nArea4_Padstow_F_vs_G_volume_stats\nVolume: 5,090.629272\nSurface: 188,937.615777\n----------------------\nAdded volume: (+)13,135.247491\nRemoved volume: (-)8,044.618219\n----------------------\nMatching cells: 95.3%\nNon-matching cells:\n    ground = 2.9%\n    ceil = 1.8%\nAverage neighbors per cell: 7.7 / 8.0"
+          },
+          "parts": [
+            "beach",
+            "iron bridge",
+            "padstow"
+          ],
+          "paths": {
+            "metadata": "area4/f-g/scene_metadata.json",
+            "draped": "area4/f-g/change_overlay_draped.ply",
+            "true_z": "area4/f-g/change_overlay_true_z.ply",
+            "site_map": "area4/f-g/site_underlay.png"
           }
         }
       ]

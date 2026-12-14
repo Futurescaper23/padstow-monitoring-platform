@@ -29,7 +29,14 @@ const probeReadoutEl = document.querySelector('#probe-readout');
 const resetCameraEl = document.querySelector('#reset-camera');
 const overviewCameraEl = document.querySelector('#overview-camera');
 const fullscreenEl = document.querySelector('#fullscreen');
-const assetUrl = (path) => new URL(path, path.endsWith('/scene_index.json') ? window.location.href : 'https://hostedsite.vercel.app/').toString();
+const assetUrl = (path) => {
+  if (path.endsWith('/scene_index.json')) return new URL(path, window.location.href).toString();
+  const localArea5Prefix = './output/processed/area5/';
+  if (path.startsWith(localArea5Prefix)) {
+    return new URL(`/api/historic-viewer-assets/area5/${path.slice(localArea5Prefix.length)}`, window.location.origin).toString();
+  }
+  return new URL(path, 'https://hostedsite.vercel.app/').toString();
+};
 const embeddedMode =
   new URLSearchParams(window.location.search).get('embed') === '1' ||
   window.self !== window.top;
@@ -451,7 +458,10 @@ function populateAreaSelector(index) {
     option.textContent = area.label;
     areaSelectEl.append(option);
   });
-  areaSelectEl.value = index.default_area_id || index.areas[0]?.id || '';
+  const requestedAreaId = new URLSearchParams(window.location.search).get('area');
+  areaSelectEl.value = areaById(requestedAreaId)
+    ? requestedAreaId
+    : index.default_area_id || index.areas[0]?.id || '';
   areaSelectRowEl.style.display = index.areas.length > 1 ? 'grid' : 'none';
 }
 

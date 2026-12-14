@@ -27,9 +27,13 @@ const SESSION_COOKIE_NAME = "fsm_session";
 const SESSION_DURATION_MS = 1000 * 60 * 60 * 12;
 const sessions = new Map();
 const LOCAL_AUTH_BYPASS = process.env.LOCAL_AUTH_BYPASS === "1";
+const LOCAL_ACCEPTANCE_TEST = process.env.PADSTOW_ACCEPTANCE_TEST === "1";
 const releaseConsumer = createPadstowReleaseConsumer();
 if (process.env.NODE_ENV === "production" && LOCAL_AUTH_BYPASS) {
   throw new Error("LOCAL_AUTH_BYPASS must not be enabled in production.");
+}
+if (process.env.NODE_ENV === "production" && LOCAL_ACCEPTANCE_TEST) {
+  throw new Error("PADSTOW_ACCEPTANCE_TEST must not be enabled in production.");
 }
 const LOCAL_BYPASS_SESSION = {
   id: "local-bypass-session",
@@ -195,6 +199,13 @@ http.createServer(async (request, response) => {
       response.end(request.method === "HEAD" ? undefined : body);
     } catch { response.writeHead(503, { "Content-Type": "text/plain; charset=utf-8" }); response.end("Comparison catalogue unavailable pending review."); }
     return;
+  }
+  const historicViewerAsset = url.pathname.match(/^\/api\/historic-viewer-assets\/(area[1-8])\/(.+)$/);
+  if (request.method === "GET" && historicViewerAsset) {
+    const asset = releaseConsumer.historicViewerAsset(historicViewerAsset[1], historicViewerAsset[2]);
+    if (!asset) { response.writeHead(404); response.end("Historic viewer asset not available"); return; }
+    response.writeHead(200, { "Content-Type": mimeTypes[path.extname(asset.file).toLowerCase()] || "application/octet-stream", "Cache-Control": asset.cacheControl });
+    fs.createReadStream(asset.file).pipe(response); return;
   }
 
   const requestPath = resolveAppRequestPath(url.pathname);

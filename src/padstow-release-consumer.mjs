@@ -23,10 +23,21 @@ const fileChecksum = file => crypto.createHash("sha256").update(fs.readFileSync(
  * by the reviewed active-release pointer is eligible. Drafts are never read.
  */
 export function createPadstowReleaseConsumer({
-  deliveryRoot = process.env.PADSTOW_CUSTOMER_DELIVERY_ROOT || "/var/data/padstow/customer-delivery"
+  deliveryRoot = process.env.PADSTOW_CUSTOMER_DELIVERY_ROOT || "/var/data/padstow/customer-delivery",
+  acceptanceTest = process.env.NODE_ENV === "test" && process.env.PADSTOW_ACCEPTANCE_TEST === "1",
+  acceptanceSourceRootsPath = process.env.PADSTOW_ACCEPTANCE_SOURCE_ROOTS_PATH || ""
 } = {}) {
   const pointerPath = path.join(deliveryRoot, "active-release.json");
   const readJson = file => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } };
+  const acceptanceSourceRoots = acceptanceTest && acceptanceSourceRootsPath
+    ? readJson(acceptanceSourceRootsPath)?.roots || {}
+    : {};
+
+  function isEligibleContract(contract) {
+    if (contract?.technicalValidation !== "passed") return false;
+    if (contract.scientificApproval === "approved" && contract.customerPublication === "published") return true;
+    return acceptanceTest && contract.acceptanceTestOnly === true && contract.scientificApproval === "pending" && contract.customerPublication === "not-published";
+  }
 
   function publishedContract() {
     const pointer = readJson(pointerPath);
@@ -36,10 +47,10 @@ export function createPadstowReleaseConsumer({
     if (!fs.existsSync(contractPath) || fileChecksum(contractPath).toLowerCase() !== pointer.contractSha256.toLowerCase()) return null;
     const contract = readJson(contractPath);
     if (!contract || contract.releaseId !== pointer.releaseId || contract.projectId !== "padstow-estuary") return null;
-    if (contract.technicalValidation !== "passed" || contract.scientificApproval !== "approved" || contract.customerPublication !== "published") return null;
+    if (!isEligibleContract(contract)) return null;
     if (!Array.isArray(contract.captures) || !contract.captures.every(validCapture)) return null;
-    if (!Array.isArray(contract.outputs) || !contract.outputs.every(validOutput)) return null;
-    return { ...contract, source: "customer-delivery-disk", localPreview: false, releaseRoot };
+    if (!Array.isArray(contract.outputs) || !contract.outputs.every(output => validOutput(output, acceptanceTest))) return null;
+    return { ...contract, source: acceptanceTest ? "isolated-local-acceptance" : "customer-delivery-disk", localPreview: false, acceptanceTest, releaseRoot };
   }
 
   function active() {
@@ -55,20 +66,38 @@ export function createPadstowReleaseConsumer({
     if (!contract) return null;
     const output = contract.outputs.find(item => item.id === outputId);
     if (!output) return null;
-    const file = safe(contract.releaseRoot, output.path);
+    const sourceRoot = acceptanceTest && output.sourceId ? acceptanceSourceRoots[output.sourceId] : contract.releaseRoot;
+    const file = safe(sourceRoot || contract.releaseRoot, output.path);
     if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) return null;
     if (fileChecksum(file).toLowerCase() !== output.sha256.toLowerCase()) return null;
     return { file, type: output.type, cacheControl: output.cacheControl || "public, max-age=86400" };
   }
 
-  return { active, asset };
+  function historicViewerAsset(areaId, relativePath) {
+    if (!/^area[1-8]$/.test(areaId || "") || typeof relativePath !== "string") return null;
+    const contract = publishedContract();
+    if (!contract || !Array.isArray(contract.historicViewerAssets)) return null;
+    const relative = relativePath.replace(/\\/g, "/").replace(/^\/+/, "");
+    const requestedPath = areaId === "area8"
+      ? `public/projects/padstow-estuary/viewer-area8-local/output/processed/${relative}`
+      : `legacy-viewers/${areaId}/${areaId}/${relative}`;
+    const asset = contract.historicViewerAssets.find(item => item.deliveryPath === requestedPath);
+    if (!asset || asset.deliveryClass === "internal-restricted") return null;
+    const sourceRoot = acceptanceTest && asset.sourceId ? acceptanceSourceRoots[asset.sourceId] : contract.releaseRoot;
+    const sourcePath = acceptanceTest && asset.sourcePath ? asset.sourcePath : asset.deliveryPath;
+    const file = safe(sourceRoot || contract.releaseRoot, sourcePath);
+    if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile() || fileChecksum(file).toLowerCase() !== asset.sha256.toLowerCase()) return null;
+    return { file, type: asset.type, cacheControl: asset.cacheControl || "public, max-age=86400" };
+  }
+
+  return { active, asset, historicViewerAsset };
 }
 
-function validOutput(output) {
+function validOutput(output, acceptanceTest = false) {
   return Boolean(
     output && outputIdPattern.test(output.id || "") && typeof output.type === "string" &&
     typeof output.path === "string" && /^[a-f0-9]{64}$/i.test(output.sha256 || "") &&
-    output.customerPublication === "published" && output.scientificApproval === "approved" &&
+    (acceptanceTest || (output.customerPublication === "published" && output.scientificApproval === "approved")) &&
     output.deliveryClass !== "internal-restricted"
   );
 }
