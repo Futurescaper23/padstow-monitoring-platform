@@ -758,8 +758,10 @@ async function loadProjectDataset() {
   const release = await fetchOptionalJson("/api/release-contract");
   const approvedCustomerRelease = release?.projectId === requestedProjectId
     && release?.technicalValidation === "passed"
-    && release?.scientificApproval === "approved"
-    && release?.customerPublication === "published";
+    && (
+      (release?.scientificApproval === "approved" && release?.customerPublication === "published") ||
+      (release?.scientificApproval === "operator-accepted-with-disclosed-coverage-limitations" && release?.customerPublication === "approved-pending-technical-cutover")
+    );
   const isolatedAcceptanceRelease = release?.projectId === requestedProjectId
     && release?.acceptanceTest === true
     && release?.acceptanceTestOnly === true
@@ -872,6 +874,16 @@ async function buildDatasetForProject(projectId, projectMeta, areasPayload, scan
     : (baseProject?.surveys || []);
   const overridesPayload = await fetchOptionalJson(projectDataPath(projectId, "survey-area-overrides.json"));
   const volumeChangePayload = await fetchOptionalJson(projectDataPath(projectId, "volume-change.json"));
+  const releaseOverview = { ...(approvedRelease?.surveySpecificOverview || {}) };
+  // r35 retains the previously reviewed Scan 7 narrative under its former
+  // candidate key. Bind that one immutable narrative to the active release
+  // ID without editing the release contract or operator field notes.
+  if (approvedRelease?.releaseId && !releaseOverview[approvedRelease.releaseId]) {
+    const legacyNarratives = Object.entries(releaseOverview);
+    if (legacyNarratives.length === 1) {
+      releaseOverview[approvedRelease.releaseId] = legacyNarratives[0][1];
+    }
+  }
 
   const mergedProject = {
     ...(baseProject || {}),
@@ -900,7 +912,7 @@ async function buildDatasetForProject(projectId, projectMeta, areasPayload, scan
       ...(contentPayload || projectMeta?.content || {}),
       surveySpecificOverview: {
         ...((contentPayload || projectMeta?.content || {}).surveySpecificOverview || {}),
-        ...(approvedRelease?.surveySpecificOverview || {})
+        ...releaseOverview
       }
     },
     surveyAreaOverrides: {

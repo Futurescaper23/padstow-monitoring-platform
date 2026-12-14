@@ -36,6 +36,11 @@ export function createPadstowReleaseConsumer({
   function isEligibleContract(contract) {
     if (contract?.technicalValidation !== "passed") return false;
     if (contract.scientificApproval === "approved" && contract.customerPublication === "published") return true;
+    // r35 is the explicit operator-approved full customer release.  It
+    // remains marked pending technical cutover until the active pointer is
+    // switched on the production disk; the pointer and every served asset are
+    // still checksum-verified below.
+    if (contract.scientificApproval === "operator-accepted-with-disclosed-coverage-limitations" && contract.customerPublication === "approved-pending-technical-cutover") return true;
     return acceptanceTest && contract.acceptanceTestOnly === true && contract.scientificApproval === "pending" && contract.customerPublication === "not-published";
   }
 
@@ -49,7 +54,7 @@ export function createPadstowReleaseConsumer({
     if (!contract || contract.releaseId !== pointer.releaseId || contract.projectId !== "padstow-estuary") return null;
     if (!isEligibleContract(contract)) return null;
     if (!Array.isArray(contract.captures) || !contract.captures.every(validCapture)) return null;
-    if (!Array.isArray(contract.outputs) || !contract.outputs.every(output => validOutput(output, acceptanceTest))) return null;
+    if (!Array.isArray(contract.outputs) || !contract.outputs.every(output => validOutput(output, acceptanceTest, contract))) return null;
     return { ...contract, source: acceptanceTest ? "isolated-local-acceptance" : "customer-delivery-disk", localPreview: false, acceptanceTest, releaseRoot };
   }
 
@@ -93,11 +98,13 @@ export function createPadstowReleaseConsumer({
   return { active, asset, historicViewerAsset };
 }
 
-function validOutput(output, acceptanceTest = false) {
+function validOutput(output, acceptanceTest = false, contract = null) {
+  const operatorApprovedCutover = contract?.scientificApproval === "operator-accepted-with-disclosed-coverage-limitations" && contract?.customerPublication === "approved-pending-technical-cutover";
   return Boolean(
     output && outputIdPattern.test(output.id || "") && typeof output.type === "string" &&
     typeof output.path === "string" && /^[a-f0-9]{64}$/i.test(output.sha256 || "") &&
-    (acceptanceTest || (output.customerPublication === "published" && output.scientificApproval === "approved")) &&
+    output.technicalValidation === "passed" &&
+    (acceptanceTest || operatorApprovedCutover || (output.customerPublication === "published" && output.scientificApproval === "approved")) &&
     output.deliveryClass !== "internal-restricted"
   );
 }

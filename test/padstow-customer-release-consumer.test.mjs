@@ -21,7 +21,7 @@ function fixture({ scientificApproval = "approved", customerPublication = "publi
     captures: [{ areaId: "area1", acquisitionDate: "2026-11-25", outputs: [{ id: "area1-ortho" }] }],
     outputs: [{
       id: "area1-ortho", areaId: "area1", type: "orthomosaic", path: "assets/area1-ortho.png",
-      sha256: sha256("approved visual asset"), scientificApproval, customerPublication, deliveryClass: "visual-survey-deliverable"
+      sha256: sha256("approved visual asset"), technicalValidation: "passed", scientificApproval, customerPublication, deliveryClass: "visual-survey-deliverable"
     }]
   };
   const contractText = JSON.stringify(contract);
@@ -36,6 +36,18 @@ test("falls back to the verified Scan 6 baseline when no active delivery pointer
     const consumer = createPadstowReleaseConsumer({ deliveryRoot: root });
     assert.equal(consumer.active().releaseId, "padstow-scan6-7518a442");
     assert.equal(consumer.asset("area1-ortho"), null);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("permits the exact operator-approved cutover state only after contract and output validation", () => {
+  const { root, releaseRoot } = fixture({
+    scientificApproval: "operator-accepted-with-disclosed-coverage-limitations",
+    customerPublication: "approved-pending-technical-cutover"
+  });
+  try {
+    const consumer = createPadstowReleaseConsumer({ deliveryRoot: root });
+    assert.equal(consumer.active().releaseId, "padstow-scan7-r29");
+    assert.equal(consumer.asset("area1-ortho").file, path.join(releaseRoot, "assets", "area1-ortho.png"));
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -75,7 +87,7 @@ test("permits an explicitly marked pending release only in an isolated acceptanc
       captures: [{ areaId: "area1", acquisitionDate: "2026-11-25", outputs: [{ id: "area1-profile" }] }],
       outputs: [{
         id: "area1-profile", areaId: "area1", type: "section-profile", sourceId: "fixture-source", path: "assets/area1.csv",
-        sha256: fileSha256(path.join(assetsRoot, "area1.csv")), scientificApproval: "pending", customerPublication: "not-published", deliveryClass: "customer-display-derivative"
+        sha256: fileSha256(path.join(assetsRoot, "area1.csv")), technicalValidation: "passed", scientificApproval: "pending", customerPublication: "not-published", deliveryClass: "customer-display-derivative"
       }]
     };
     const contractText = JSON.stringify(contract);
