@@ -3470,7 +3470,7 @@ async function renderVolume() {
   }
 
   // Withhold the entire Area 8 volume panel while the historical E-F provenance is unsafe.
-  if (isArea8) {
+  if (isArea8 && !hasRecoveredScan7Volume) {
     document.getElementById("volumeViewerFrame")?.removeAttribute("src");
     try { renderVolumeQuickAreas(liveVolumeAreaIds(project), currentAreaSelection.id); } catch (_) {}
     // Clear the prior area immediately while these reference maps load.

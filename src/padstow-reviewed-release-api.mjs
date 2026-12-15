@@ -1,0 +1,211 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+
+const mapAreas = new Set(["area1", "area2", "area3", "area4", "area5", "area8"]);
+const sequentialPairs = ["a-b", "b-c", "c-d", "d-e", "e-f"];
+const allPairs = [
+  "a-b", "a-c", "a-d", "a-e", "a-f", "a-g",
+  "b-c", "b-d", "b-e", "b-f", "b-g",
+  "c-d", "c-e", "c-f", "c-g",
+  "d-e", "d-f", "d-g", "e-f", "e-g", "f-g"
+];
+const dates = Object.freeze({ a: "2026-03-22", b: "2026-04-18", c: "2026-06-16", d: "2026-07-15", e: "2026-09-10", f: "2026-10-12", g: "2026-11-26" });
+const composites = Object.freeze({
+  area1: { grid: [862, 1177], nativeGrid: [873, 1183], summary: [141666, 252065, 433828], layers: [["dunes", 0, 505, 844, 678], ["hawkers", 137, 0, 457, 513], ["tregirls", 144, 491, 729, 667]] },
+  area2: { grid: [850, 1350], nativeGrid: [723, 1203], summary: [193945, 112220, 316443], layers: [["brea-hill", 240, 601, 341, 574], ["estuary", 0, 842, 232, 361], ["trebetherick", 196, 0, 527, 641]] },
+  area4: { grid: [1300, 1700], nativeGrid: [1023, 1401], summary: [250505, 594280, 696934], layers: [["beach", 0, 220, 907, 1181], ["iron-bridge", 165, 540, 858, 556], ["padstow", 6, 0, 687, 582]] },
+  area5: { grid: [1206, 1168], nativeGrid: [1206, 1168], summary: [285672, 235636, 596205], layers: [["padstow-new", 0, 15, 617, 854], ["rock", 732, 0, 377, 751], ["wadebridge", 363, 748, 843, 420]] },
+  area8: { grid: [1745, 1150], nativeGrid: [1574, 940], summary: [608938, 87100, 621598], layers: [["central", 559, 0, 547, 636], ["padstow", 0, 48, 576, 520], ["wadebridge", 1027, 258, 547, 682]] }
+});
+const mime = Object.freeze({ ".csv": "text/csv; charset=utf-8", ".json": "application/json; charset=utf-8", ".png": "image/png", ".webp": "image/webp" });
+const mapRootDefault = "/var/data/padstow/reviewed-reference-maps-r29";
+
+function sha256(file) {
+  const digest = crypto.createHash("sha256");
+  const descriptor = fs.openSync(file, "r");
+  const buffer = Buffer.allocUnsafe(1024 * 1024);
+  try {
+    let bytesRead = 0;
+    while ((bytesRead = fs.readSync(descriptor, buffer, 0, buffer.length, null)) > 0) digest.update(buffer.subarray(0, bytesRead));
+    return digest.digest("hex");
+  } finally {
+    fs.closeSync(descriptor);
+  }
+}
+function safe(root, relative) {
+  if (typeof relative !== "string" || !relative) return null;
+  const base = path.resolve(root);
+  const file = path.resolve(base, relative);
+  return file.startsWith(`${base}${path.sep}`) ? file : null;
+}
+function contentType(file) { return mime[path.extname(file).toLowerCase()] || "application/octet-stream"; }
+function sendFile(response, request, asset) {
+  if (!asset) { response.writeHead(404, { "content-type": "text/plain; charset=utf-8" }); response.end("Approved delivery asset unavailable"); return; }
+  const stat = fs.statSync(asset.file);
+  response.writeHead(200, { "content-type": asset.contentType || contentType(asset.file), "content-length": stat.size, "cache-control": "private, max-age=3600, stale-while-revalidate=86400", "x-content-type-options": "nosniff" });
+  if (request.method === "HEAD") response.end(); else fs.createReadStream(asset.file).pipe(response);
+}
+function sendJson(response, status, body) {
+  response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store", "x-content-type-options": "nosniff" });
+  response.end(JSON.stringify(body));
+}
+function releaseOutput(release, areaId, type, scopeId) {
+  return (release.outputs || []).find((output) => output.areaId === areaId && output.type === type && (!scopeId || output.scope?.id === scopeId));
+}
+function reviewedContract(release) {
+  if (release?.survey?.id !== "scan-g") return release;
+  const outputsById = new Map((release.outputs || []).map((output) => [output.id, output]));
+  const captures = (release.captures || []).map((capture) => ({
+    ...capture,
+    // The immutable delivery contract stores capture membership as output IDs.
+    // The established review client consumes public output metadata to decide
+    // which customer controls to render. Resolve only against this verified
+    // contract list; no source-path or internal data is introduced.
+    outputs: (capture.outputs || []).map((output) => outputsById.get(output?.id) || output)
+  }));
+  const expectedPairs = new Set(["a-b", "b-c", "c-d", "d-e", "e-f", "f-g"]);
+  const scopedAnimationContracts = Object.fromEntries(captures.map(({ areaId, outputs = [] }) => {
+    const scopes = [...new Set(outputs.filter((output) => output.type === "trend-animation-frame" && output.scope?.id).map((output) => output.scope.id))].filter((scopeId) => {
+      const pairs = new Set(outputs.filter((output) => output.type === "trend-animation-frame" && output.scope?.id === scopeId).map((output) => output.id.match(/-trend-animation-(a-b|b-c|c-d|d-e|e-f|f-g)$/)?.[1]).filter(Boolean));
+      return pairs.size === expectedPairs.size && [...expectedPairs].every((pair) => pairs.has(pair));
+    });
+    return [areaId, scopes];
+  }).filter(([, scopes]) => scopes.length));
+  return {
+    ...release,
+    captures,
+    localPreview: true,
+    releaseContract: true,
+    scopedAnimationContracts,
+    operatorAcceptance: release.operatorAcceptance || null
+  };
+}
+
+function appendComposite(manifest, areaId) {
+  const composite = composites[areaId];
+  if (!composite) return manifest;
+  const [width, height] = composite.grid;
+  const [nativeWidth, nativeHeight] = composite.nativeGrid;
+  manifest.grid = { ...manifest.grid, width, height, crs: "EPSG:27700", resolutionM: 1, thresholdM: 0.05 };
+  const [increaseCells, decreaseCells, occupiedCells] = composite.summary;
+  manifest.frames = [...(manifest.frames || []), {
+    pair: "F-G", label: "Survey 6 → 7", fromDate: dates.f, toDate: dates.g, status: "provisional", colourEncoding: "continuous-height-ramp-normalized",
+    image: `/monitoring/padstow-preview/api/release-contract/assets/areas/${areaId}/comparison-height?scope=${encodeURIComponent(composite.layers[0][0])}`,
+    imageLayers: composite.layers.map(([scopeId, x, y, sourceWidth, sourceHeight]) => ({ scopeId, sourceWidth, sourceHeight, x: Math.round(x * width / nativeWidth), y: Math.round(y * height / nativeHeight), width: Math.round(sourceWidth * width / nativeWidth), height: Math.round(sourceHeight * height / nativeHeight), url: `/monitoring/padstow-preview/api/release-contract/assets/areas/${areaId}/comparison-height?scope=${encodeURIComponent(scopeId)}` })),
+    summary: { increaseCells, decreaseCells, occupiedCells }, presentationOnly: true,
+    note: "Registered F-to-G display composite on the same timeline lattice. Presentation-cell counts are not volumetric statistics."
+  }];
+  manifest.initialIndex = manifest.frames.length - 1;
+  return manifest;
+}
+
+function area5Frames(mapIndex) {
+  const composite = composites.area5;
+  const [width, height] = composite.grid;
+  return sequentialPairs.flatMap((pair) => {
+    const layers = composite.layers.map(([scopeId, x, y, sourceWidth, sourceHeight]) => {
+      const record = mapIndex.get(`cutout:area5:${pair}:${scopeId}`);
+      if (!record) return null;
+      return { scopeId, sourceWidth, sourceHeight, x, y, width: sourceWidth, height: sourceHeight, url: `/monitoring/padstow-preview/api/release-contract/historical-cutouts/area5/${pair}/${scopeId}` };
+    });
+    if (layers.some((layer) => !layer)) return [];
+    return [{ pair: pair.toUpperCase(), label: `Survey ${"abcdef".indexOf(pair[0]) + 1} → ${"abcdef".indexOf(pair[2]) + 1}`, fromDate: dates[pair[0]], toDate: dates[pair[2]], status: "provisional", colourEncoding: "continuous-height-ramp-normalized", image: layers[0].url, imageLayers: layers, presentationOnly: true, note: "Finished Area 5 historical scope-cutout display frame." }];
+  });
+}
+
+export function createReviewedReleaseApi({ applicationRoot, releaseConsumer, referenceMapRoot = process.env.PADSTOW_REFERENCE_MAP_ROOT || mapRootDefault, apiPrefix = "api/release-contract" }) {
+  const root = path.resolve(applicationRoot);
+  const mapRoot = path.resolve(referenceMapRoot);
+  const mapManifestPath = path.resolve(process.env.PADSTOW_REFERENCE_MAP_MANIFEST || path.join(mapRoot, "reference-maps.json"));
+  const verifiedReferences = new Map();
+  const publicPath = (value) => JSON.parse(JSON.stringify(value).replaceAll("/monitoring/padstow-preview/api/release-contract", `/${apiPrefix}`));
+  function mapIndex() {
+    try {
+      const payload = JSON.parse(fs.readFileSync(mapManifestPath, "utf8"));
+      if (!Array.isArray(payload.maps)) return new Map();
+      return new Map(payload.maps.filter((item) => item && typeof item.key === "string" && typeof item.path === "string" && /^[a-f0-9]{64}$/i.test(item.sha256 || "")).map((item) => [item.key, item]));
+    } catch { return new Map(); }
+  }
+  function referenceAsset(key) {
+    const item = mapIndex().get(key);
+    const file = item && safe(mapRoot, item.path);
+    try {
+      if (!file || !fs.existsSync(file)) return null;
+      const stat = fs.statSync(file);
+      if (!stat.isFile()) return null;
+      const signature = `${stat.size}:${stat.mtimeMs}:${item.sha256}`;
+      if (verifiedReferences.get(file) !== signature) {
+        if (sha256(file).toLowerCase() !== item.sha256.toLowerCase()) return null;
+        verifiedReferences.set(file, signature);
+      }
+      return { file, contentType: contentType(file) };
+    } catch {
+      // A failed checksum read is never served.  Keep the authenticated
+      // customer process alive so that a transient disk condition is a
+      // contained missing-asset response rather than a service outage.
+      return null;
+    }
+  }
+  function outputAsset(release, areaId, type, scopeId) {
+    const output = releaseOutput(release, areaId, type, scopeId);
+    return output ? releaseConsumer.asset(output.id) : null;
+  }
+  function animationManifest(areaId) {
+    const original = path.join(root, "public", "projects", "padstow-estuary", "trend-animation", "manifests", `${areaId}.json`);
+    let manifest = fs.existsSync(original) ? JSON.parse(fs.readFileSync(original, "utf8")) : { areaId, label: areaId.replace("area", "Area "), grid: {}, frames: [] };
+    manifest.frames = (manifest.frames || []).map((frame) => ({ ...frame, image: typeof frame.image === "string" ? frame.image.replace(/^\/public\//, "/monitoring/padstow-preview/public/") : frame.image, zoneImages: Array.isArray(frame.zoneImages) ? frame.zoneImages.map((zone) => ({ ...zone, url: typeof zone.url === "string" ? zone.url.replace(/^\/public\//, "/monitoring/padstow-preview/public/") : zone.url })) : frame.zoneImages }));
+    if (typeof manifest.coverageImage === "string") manifest.coverageImage = manifest.coverageImage.replace(/^\/public\//, "/monitoring/padstow-preview/public/");
+    if (areaId === "area5") manifest.frames = area5Frames(mapIndex());
+    if (composites[areaId]) return appendComposite(manifest, areaId);
+    if (areaId === "area3") {
+      const release = releaseConsumer.active();
+      const output = releaseOutput(release, areaId, "trend-animation-continuous-frame") || releaseOutput(release, areaId, "trend-animation-frame");
+      if (output) { manifest.frames = [...manifest.frames, { pair: "F-G", label: "Survey 6 → 7", fromDate: dates.f, toDate: dates.g, status: "provisional", colourEncoding: "continuous-red-positive-normalized", image: `/monitoring/padstow-preview/api/release-contract/assets/areas/${areaId}/trend-animation-frame?variant=continuous`, presentationOnly: true, note: "Continuous F-to-G display derivative aligned to the established timeline grid." }]; manifest.initialIndex = manifest.frames.length - 1; }
+    }
+    return manifest;
+  }
+  async function handle(request, response, relative) {
+    if (!relative.startsWith(apiPrefix)) return false;
+    relative = `api/release-contract${relative.slice(apiPrefix.length)}`;
+    const release = releaseConsumer.active();
+    if (relative === "api/release-contract") { sendJson(response, 200, reviewedContract(release)); return true; }
+    if (relative === "api/release-contract/scoped-animation-review.mjs") {
+      const file = path.join(root, "src", "padstow-scoped-animation-review.mjs");
+      if (!fs.existsSync(file)) { response.writeHead(404); response.end(); return true; }
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "private, no-store", "x-content-type-options": "nosniff" }); response.end(fs.readFileSync(file)); return true;
+    }
+    const animation = relative.match(/^api\/release-contract\/animation-manifest\/(area[1-8])$/);
+    if (animation) { try { sendJson(response, 200, publicPath(animationManifest(animation[1]))); } catch { sendJson(response, 404, { error: "Animation manifest is unavailable" }); } return true; }
+    const supportingManifest = relative.match(/^api\/release-contract\/supporting-imagery\/(area(?:1|2|3|4|5|8))$/);
+    if (supportingManifest) {
+      const areaId = supportingManifest[1];
+      const maps = allPairs.flatMap((pair) => ["height", "classification"]
+        .filter((kind) => Boolean(referenceAsset(`map:${areaId}:${pair}:${kind}`)))
+        .map((kind) => ({ pair, kind })));
+      sendJson(response, 200, { areaId, maps });
+      return true;
+    }
+    const supporting = relative.match(/^api\/release-contract\/supporting-imagery\/(area(?:1|2|3|4|5|8))\/([a-f]-[b-g])\/(height|classification)$/);
+    if (supporting) { sendFile(response, request, referenceAsset(`map:${supporting[1]}:${supporting[2]}:${supporting[3]}`)); return true; }
+    const cutout = relative.match(/^api\/release-contract\/historical-cutouts\/(area5)\/([a-f]-[b-f])\/(padstow-new|rock|wadebridge)$/);
+    if (cutout) { sendFile(response, request, referenceAsset(`cutout:area5:${cutout[2]}:${cutout[3]}`)); return true; }
+    if (relative === "api/release-contract/assets/overview-hero") { const output = (release.outputs || []).find((item) => item.type === "overview-hero"); sendFile(response, request, output && releaseConsumer.asset(output.id)); return true; }
+    const areaAsset = relative.match(/^api\/release-contract\/assets\/areas\/(area[1-8])\/(orthomosaic|dsm|contours|hero-image|section-profile|trend-classification|trend-manifest|trend-stats|comparison-height|comparison-classification|trend-animation-frame)$/);
+    if (areaAsset) {
+      const [, areaId, type] = areaAsset;
+      const query = new URL(request.url, "http://localhost").searchParams;
+      const scope = query.get("scope") || undefined;
+      let asset;
+      if (type === "trend-animation-frame") {
+        const output = query.get("variant") === "continuous" ? releaseOutput(release, areaId, "trend-animation-continuous-frame") : query.get("pair") ? (release.outputs || []).find((item) => item.id === `${areaId}-${scope}-trend-animation-${query.get("pair")}`) : releaseOutput(release, areaId, "trend-animation-frame", scope);
+        asset = output && releaseConsumer.asset(output.id);
+      } else asset = outputAsset(release, areaId, type, scope);
+      sendFile(response, request, asset); return true;
+    }
+    const byId = relative.match(/^api\/release-contract\/assets\/([a-z0-9-]+)$/);
+    if (byId) { sendFile(response, request, releaseConsumer.asset(byId[1])); return true; }
+    return false;
+  }
+  return { handle, reviewedContract };
+}

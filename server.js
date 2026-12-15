@@ -11,6 +11,7 @@ import { redactComparisons } from "./tools/area8-display-gate.mjs";
 import { isPrivateRequest, redactMachinePaths } from "./tools/customer-response-safety.mjs";
 import { correctScan6Catalogue, withheldScan6Asset } from "./tools/scan6-comparison-safety.mjs";
 import { createPadstowReleaseConsumer } from "./src/padstow-release-consumer.mjs";
+import { createReviewedReleaseApi } from "./src/padstow-reviewed-release-api.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,6 +30,7 @@ const sessions = new Map();
 const LOCAL_AUTH_BYPASS = process.env.LOCAL_AUTH_BYPASS === "1";
 const LOCAL_ACCEPTANCE_TEST = process.env.PADSTOW_ACCEPTANCE_TEST === "1";
 const releaseConsumer = createPadstowReleaseConsumer();
+const scan7PresentationApi = createReviewedReleaseApi({ applicationRoot: __dirname, releaseConsumer, apiPrefix: "api/scan7-presentation" });
 if (process.env.NODE_ENV === "production" && LOCAL_AUTH_BYPASS) {
   throw new Error("LOCAL_AUTH_BYPASS must not be enabled in production.");
 }
@@ -103,6 +105,10 @@ http.createServer(async (request, response) => {
     response.writeHead(302, { Location: "/login" });
     response.end();
     return;
+  }
+
+  if (["GET", "HEAD"].includes(request.method) && url.pathname.startsWith("/api/scan7-presentation/")) {
+    if (await scan7PresentationApi.handle(request, response, url.pathname.slice(1))) return;
   }
 
   if (request.method === "POST" && url.pathname === "/api/upload") {
