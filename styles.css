@@ -2838,7 +2838,7 @@ textarea {
 .section-chart-wrap {
   min-height: 420px;
   display: grid;
-  grid-template-rows: auto auto;
+  grid-template-rows: minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -2855,7 +2855,39 @@ textarea {
 }
 
 .section-analysis-chart {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
   min-height: 0;
+}
+
+/* Keep survey switches within the chart column, alongside Local Zoom.
+   The SVG uses its own aspect ratio rather than stretching to sidebar height. */
+.section-analysis-chart .section-chart-toolbar {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 0;
+}
+.section-analysis-chart .section-chart-toolbar .eyebrow {
+  margin: 0 0 6px;
+}
+.section-analysis-chart .section-profile-controls {
+  gap: 6px;
+}
+.section-analysis-chart .section-profile-toggle {
+  padding: 7px 10px;
+  gap: 7px;
+}
+.section-analysis-chart .section-profile-toggle input {
+  margin: 0;
+}
+.section-analysis-chart .section-profile-legend {
+  gap: 8px;
+  justify-content: flex-start;
 }
 
 .section-profile-toolbar {
@@ -3289,7 +3321,9 @@ textarea {
 
 #profileChart {
   width: 100%;
-  height: 100%;
+  height: auto;
+  aspect-ratio: 3 / 1;
+  flex: 0 0 auto;
   display: block;
   touch-action: none;
 }
@@ -3326,7 +3360,7 @@ textarea {
 .section-workspace.section-workspace--fullscreen .section-chart-wrap {
   min-height: 360px;
   height: 100%;
-  grid-template-rows: minmax(280px, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .section-workspace:fullscreen .section-profile-panel,
@@ -3336,9 +3370,15 @@ textarea {
     overflow: hidden;
 }
 
+.section-workspace:fullscreen .section-analysis-chart,
+.section-workspace.section-workspace--fullscreen .section-analysis-chart {
+  justify-content: flex-start;
+  overflow-y: auto;
+  padding-right: 4px;
+}
 .section-workspace:fullscreen #profileChart,
 .section-workspace.section-workspace--fullscreen #profileChart {
-  min-height: 280px;
+  min-height: 0;
 }
 
 .section-workspace:fullscreen .section-analysis-grid--with-comparison,
@@ -5308,6 +5348,16 @@ a { color: var(--accent); }
 
   .section-profile-toolbar { flex-direction: column; }
   .section-analysis-grid--with-comparison { grid-template-columns: 1fr; }
+  .section-analysis-chart .section-profile-controls {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  }
+  .section-analysis-chart .section-profile-legend {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .section-analysis-chart .section-profile-legend__item {
+    width: auto;
+  }
 
   .section-chart-wrap {
     min-height: 54vh;
