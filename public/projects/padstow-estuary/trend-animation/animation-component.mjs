@@ -1,17 +1,25 @@
 import { available, nextAvailable, describeInterval, validateReviewManifest, progressiveShadow, reviewPixels, contiguousHistory, footprintRowBounds, rotatedFootprintBounds, fitFootprint } from "./animation-model.mjs";
+import {isCustomerScan7Release, withLatestReleaseFrame, loadReviewSheets, RELEASE_ANIMATION_AREAS} from "./release-trend-frames.mjs";
 
 const registry = await fetch("/public/projects/padstow-estuary/trend-animation/areas.json", {cache:"no-store"}).then(r => {
   if (!r.ok) throw new Error("Review area registry unavailable"); return r.json();
 });
+const release = await fetch("/api/release-contract",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
 const cache = new Map();
-async function loadArea(areaId) {
-  if(cache.has(areaId))return cache.get(areaId);
+async function loadArea(areaId, includeRelease) {
+  const key=areaId+":"+includeRelease;
+  if(cache.has(key))return cache.get(key);
   const url=registry.areas?.[areaId];
-  if(typeof url!=="string" || !url.startsWith("/public/projects/padstow-estuary/trend-animation/manifests/")) return null;
-  const manifest=await fetch(url,{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("Review manifest unavailable");return r.json()});
-  if(!validateReviewManifest(manifest,areaId)) throw new Error("Invalid review manifest");
+  let manifest = null;
+  if(typeof url==="string" && url.startsWith("/public/projects/padstow-estuary/trend-animation/manifests/")){
+    manifest=await fetch(url,{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("Review manifest unavailable");return r.json()});
+    if(!validateReviewManifest(manifest,areaId))throw new Error("Invalid review manifest");
+  }
+  if(includeRelease)manifest=withLatestReleaseFrame(manifest,release,areaId,await loadReviewSheets(release));
+  if(!manifest)return null;
+  if(!validateReviewManifest(manifest,areaId)) throw new Error("Invalid combined manifest");
   const decoded=await Promise.all(manifest.frames.map(async f=>{
-    if(!available(f))return null;
+    if(!available(f) || f.nativeGrid)return null;
     if(!f.image.startsWith("/public/projects/padstow-estuary/trend-animation/"))throw new Error("Invalid image reference");
     const image=new Image();image.src=f.image;await image.decode();
     if(image.naturalWidth!==manifest.grid.width || image.naturalHeight!==manifest.grid.height)throw new Error("Review frame grid mismatch");
@@ -22,7 +30,7 @@ async function loadArea(areaId) {
     ctx.putImageData(new ImageData(pixels.display,canvas.width,canvas.height),0,0);
     return {raw:pixels.raw,display:canvas.toDataURL("image/png")};
   }));
-  const result={manifest,decoded};cache.set(areaId,result);return result;
+  const result={manifest,decoded};cache.set(key,result);return result;
 }
 const style = document.createElement("style");
 style.textContent = `
@@ -37,6 +45,10 @@ style.textContent = `
   .trend-review__map{position:absolute;left:0;top:0;transform-origin:0 0}
   .trend-review__north{position:absolute;right:14px;top:12px;color:#fff;background:#142845d9;border:1px solid #7290ad;border-radius:7px;padding:5px 8px;text-align:center;font-size:12px;z-index:2;pointer-events:none}.trend-review__north span{display:block;font-size:22px;line-height:1}
   .trend-review__map img,.trend-review__map canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+  .trend-review__native{position:absolute;inset:16px;display:flex;align-items:center;justify-content:center}
+  .trend-review__native img{max-width:100%;max-height:100%;object-fit:contain}
+  .trend-review [hidden]{display:none!important}
+  .trend-review__native-note{font-size:.84rem;margin-top:8px}
   .trend-review__map .fade{pointer-events:none}.trend-review__map .progressive{pointer-events:none}
   .trend-review__missing{position:absolute;text-align:center;padding:20px;max-width:500px}
   .trend-review__legend{font-size:.82rem}.trend-review__dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
@@ -88,16 +100,19 @@ function mount(panel,manifest,decoded,standalone=false){
     <p class="zone-note" hidden></p><p class="zone-links" hidden></p>
     <button class="inspect-areas" type="button" hidden>Inspect the three individual review zones</button>
     <p>Compare available survey intervals, including any explicitly labelled gaps. The previous footprint is a visual reference, not a sediment transport path. Shared 1 m cells do not prove the same sub-cell locations were measured.</p>
-    <div class="trend-review__stage"><div class="trend-review__map"><img class="base" alt="Elevation change map"><canvas class="progressive" aria-hidden="true" hidden></canvas><img class="fade" alt="" aria-hidden="true" hidden></div><div class="trend-review__missing" hidden></div><div class="trend-review__north" aria-label="Geographic north direction">N<span>↑</span></div></div>
+    <div class="trend-review__stage"><div class="trend-review__map"><img class="base" alt="Elevation change map"><canvas class="progressive" aria-hidden="true" hidden></canvas><img class="fade" alt="" aria-hidden="true" hidden></div><div class="trend-review__native" hidden><img alt="Registered F-G gain/loss map"></div><div class="trend-review__missing" hidden></div><div class="trend-review__north" aria-label="Geographic north direction">N<span>↑</span></div></div>
     <div class="trend-review__legend"><span><i class="trend-review__dot" style="background:#2465bf"></i>Higher / deposition</span><span><i class="trend-review__dot" style="background:#d32e2d"></i>Lower / erosion</span><span><i class="trend-review__dot" style="background:#bdbdbd"></i>Within ±0.05 m</span><span><i class="trend-review__dot" style="background:#f8d567"></i>Previous higher</span><span><i class="trend-review__dot" style="background:#d48af8"></i>Previous lower</span></div>
+    <div class="trend-review__legend native-legend" hidden><span><i class="trend-review__dot" style="background:#1677b3"></i>Gain</span><span><i class="trend-review__dot" style="background:#d90429"></i>Loss</span><span><i class="trend-review__dot" style="background:#f7f7f7"></i>No significant change</span></div>
+    <label class="trend-review__controls native-zone" hidden>Reporting zone <select></select></label>
+    <p class="trend-review__native-note" hidden>Original comparison imagery. Earlier-frame shadows are disabled for report sheets and zone images because the grids are not aligned.</p>
     <p class="trend-review__meta">Blue = higher, red = lower, matching the existing 3D viewer. The measurement values have not been inverted.</p>
     <div class="trend-review__controls"><button class="previous" aria-label="Previous period">◀</button><button class="play">▶ Play</button><button class="next" aria-label="Next period">▶</button><label>Speed <select class="speed"><option value="3000">Slow</option><option value="1800" selected>Normal</option><option value="900">Fast</option></select></label><label><input type="checkbox" class="loop" checked> Loop</label></div>
     <div class="trend-review__controls"><label for="trend-review-slider">Timeline</label><input class="trend-review__timeline" id="trend-review-slider" type="range" min="0" step="1"><strong class="selected"></strong></div>
     <div class="trend-review__periods"></div><p class="trend-review__meta status" aria-live="polite"></p>
     <div class="trend-review__shadow"><label><input type="checkbox" class="shadow-toggle" checked> Show historical shadow</label><label>Shadow mode <select class="shadow-mode"><option value="single">Previous comparison</option><option value="progressive">Progressive fading</option></select></label><label>Shadow strength <input type="range" class="opacity" min="0" max="100" value="100"></label><span class="opacity-value"></span></div>
-    <p class="trend-review__meta">Progressive fading shows earlier footprints more faintly; shadows are limited to the current occupied cells. Colours briefly crossfade between recorded frames for display only—no intermediate measurements are calculated.</p>
+    <p class="trend-review__meta historical-shadow-note">Progressive fading shows earlier footprints more faintly; shadows are limited to the current occupied cells. Colours briefly crossfade between recorded frames for display only—no intermediate measurements are calculated.</p>
     <div class="trend-review__summary" aria-label="Current interval summary"><div>Higher ≥ 0.05 m<strong class="increase">—</strong>occupied 1 m cells</div><div>Lower ≤ −0.05 m<strong class="decrease">—</strong>occupied 1 m cells</div><div>Coverage<strong class="occupied">—</strong>occupied 1 m cells</div><div>Data status<strong class="quality">—</strong>see evidence below</div></div>
-    <p class="trend-review__meta">These counts describe 1 m cell averages, not fully measured area. No independently validated volume figures are available for this review.</p>
+    <p class="trend-review__meta historical-count-note">These counts describe 1 m cell averages, not fully measured area. No independently validated volume figures are available for this review.</p>
     <details><summary>Evidence and limitations</summary><p class="trend-review__warning"><strong>Review data: check the status of each interval.</strong> These frames show 1 m means of measured Relative height, with no gap interpolation. A coloured cell may have incomplete coverage within it. Registration, datum and survey uncertainty require independent review; no volume figures are implied.</p><p class="evidence"></p><p>Survey co-registration and uncertainty need independent review. CloudCompare's original 0.1 m reports use a different calculation from these 1 m display cells. Shadows indicate prior change footprints, not sediment transport.</p></details>
     <p class="trend-review__meta coverage-note"></p>
     <p class="trend-review__meta coverage-map" hidden><a href="/public/projects/padstow-estuary/trend-animation/coverage.png" target="_blank" rel="noopener" style="color:#8edbff">Open Area 3 coverage comparison map (separate north-up report)</a> · grey: both periods; yellow: only 4→5; purple: only 5→6. An occupied 1 m cell can contain unmeasured gaps.</p>
@@ -114,7 +129,7 @@ function mount(panel,manifest,decoded,standalone=false){
     if(body?.parentNode){const wrapper=document.createElement('details');wrapper.className='trend-review-history';const title=document.createElement('summary');title.textContent='Earlier trend record — historical context, review required';const note=document.createElement('p');note.textContent='This preserved earlier trend record is separate from the experimental animation and is not a validated six-survey analysis.';wrapper.append(title,note);body.before(wrapper);wrapper.append(body);const priorDisplay=intro?.style.display||'';if(intro)intro.style.display='none';legacyHistory={intro,priorDisplay,wrapper,body};}
   } else if(standalone){
     panel.append(root);mounted=root;
-    root.querySelector(".trend-review__warning").textContent=manifest.warning;
+    root.querySelector(".trend-review__warning").textContent=manifest.warning||"Review data: check each interval.";
     const zoneNote=root.querySelector(".zone-note");zoneNote.hidden=false;zoneNote.textContent="The view places the three candidate zones in one map without averaging across zones; any 1 m cell assigned to more than one zone is withheld. The historical estuary-labelled scope refers to Padstow-named inputs, not the whole estuary.";
     root.querySelector(".trend-review__legend").innerHTML='<span><i class="trend-review__dot" style="background:#2465bf"></i>Later surface higher</span><span><i class="trend-review__dot" style="background:#d32e2d"></i>Later surface lower</span><span><i class="trend-review__dot" style="background:#bdbdbd"></i>Within ±0.05 m</span><span><i class="trend-review__dot" style="background:#f8d567"></i>Previous higher</span><span><i class="trend-review__dot" style="background:#d48af8"></i>Previous lower</span>';
     const inspect=root.querySelector(".inspect-areas");inspect.hidden=false;inspect.onclick=()=>{const d=root.querySelector(".zone-links");if(d)d.scrollIntoView({behavior:"smooth",block:"start"});};
@@ -122,8 +137,8 @@ function mount(panel,manifest,decoded,standalone=false){
   const body=document.getElementById("volumeTrendBody"), intro=document.getElementById("volumeTrendIntro");
   if(!body || body.parentNode!==panel)throw new Error("Legacy trend section unavailable");
   const wrapper=document.createElement("details");wrapper.className="trend-review-history";
-  const summary=document.createElement("summary");summary.textContent="Earlier trend record — historical context, review required";
-  const note=document.createElement("p");note.textContent="This is the original historical record. Its periods and area descriptions may differ from the animation; it has not been verified as a six-survey analysis.";
+  const summary=document.createElement("summary");summary.textContent=manifest.releaseLatest?"Scan 7 trend classification and statistics":"Earlier trend record — historical context, review required"; if(manifest.releaseLatest)wrapper.open=true;
+  const note=document.createElement("p");note.textContent=manifest.releaseLatest?"Registered Scan 7 classification and reported statistics. Review the source interval and common-coverage limitations separately.":"This is the original historical record. Its periods and area descriptions may differ from the animation; it has not been verified as a six-survey analysis.";
   wrapper.append(summary,note);panel.insertBefore(root,body);panel.insertBefore(wrapper,body);wrapper.append(body);
   const priorDisplay=intro?.style.display||"";if(intro)intro.style.display="none";
   const guide=document.getElementById("volumeGuidancePanels");let guideWrapper=null;
@@ -146,20 +161,46 @@ function mount(panel,manifest,decoded,standalone=false){
   stageObserver=new ResizeObserver(updateFit);stageObserver.observe(stage);updateFit();
   q(".progressive").width=manifest.grid.width;q(".progressive").height=manifest.grid.height;
   q(".trend-review__timeline").max=String(manifest.frames.length-1);
+  let nativePair=null;
+  const nativeImage=q(".trend-review__native img"),nativeSelect=q(".native-zone select");
+  nativeImage.onerror=()=>{if(!q(".trend-review__native").hidden){nativeImage.hidden=true;q(".trend-review__missing").hidden=false;q(".trend-review__missing").textContent="The registered comparison image could not be loaded."}};
   let index=Number.isInteger(manifest.initialIndex) && manifest.initialIndex>=0 && manifest.initialIndex<manifest.frames.length && available(manifest.frames[manifest.initialIndex]) ? manifest.initialIndex : Math.max(0,manifest.frames.findIndex(available)), renderedIndex=-1, fadeAnimation=null;
   const buttons=q(".trend-review__periods");
   buttons.innerHTML=manifest.frames.map((f,i)=>`<button data-index="${i}" class="${available(f)?"":"unavailable"}" aria-current="false">${f.pair}<small>${available(f)?(f.coverageLabel||f.status):"Unavailable"}</small></button>`).join("");
   function stop(){if(ticker)clearInterval(ticker);ticker=null;q(".play").textContent="▶ Play"}
   function draw(){
     const f=manifest.frames[index], has=available(f), progressive=q(".shadow-mode").value==="progressive";
-    const history=contiguousHistory(manifest.frames,index);
+    const native=has && Boolean(f.nativeGrid);
+    const history=native?[]:contiguousHistory(manifest.frames,index).filter(i=>decoded[i]?.raw);
     const hasShadow=has && history.length>0;
+    q(".trend-review__native").hidden=!native;
+    q(".native-legend").hidden=!native;
+    q(".trend-review__legend:not(.native-legend)").hidden=native;
+    q(".native-zone").hidden=!native;
+    q(".trend-review__native-note").hidden=!native;
+    q(".trend-review__shadow").hidden=native;
+    q(".historical-shadow-note").hidden=native;
+    q(".trend-review__summary").hidden=native;
+    q(".historical-count-note").hidden=native;
+    q(".trend-review__north").hidden=native;
+    if(native){
+      if(nativePair!==f.pair){
+        nativeSelect.replaceChildren(...f.nativeScopes.map(zone=>{
+          const option=document.createElement("option");option.value=zone.url;option.textContent=zone.label;return option;
+        }));
+        nativePair=f.pair;
+      }
+      const zone=f.nativeScopes.find(z=>z.url===nativeSelect.value)||f.nativeScopes[0];
+      if(nativeImage.getAttribute("src")!==zone.url){nativeImage.hidden=false;nativeImage.src=zone.url}
+      nativeImage.alt=zone.label+" — "+f.label+" gain/loss";
+      renderedIndex=-1;fadeAnimation?.cancel();q(".fade").hidden=true;
+    }else{nativePair=null;nativeImage.removeAttribute("src");}
     q(".selected").textContent=f.label+(f.coverageLabel?" · "+f.coverageLabel:"");
     q(".trend-review__timeline").value=String(index);
-    q(".trend-review__map").hidden=!has;
+    q(".trend-review__map").hidden=!has || native;
     q(".trend-review__missing").hidden=has;
     q(".trend-review__missing").textContent=has?"":f.label+" — unavailable. "+(f.reason||"No reviewed frame.");
-    if(has && renderedIndex!==index){
+    if(has && !native && renderedIndex!==index){
       const old=q(".base").getAttribute("src"), fade=q(".fade");
       if(fadeAnimation)fadeAnimation.cancel();
       q(".base").src=decoded[index].display; fade.hidden=true;
@@ -168,7 +209,7 @@ function mount(panel,manifest,decoded,standalone=false){
         const active=fadeAnimation; active.onfinish=()=>{if(fadeAnimation===active)fade.hidden=true};
       }
       renderedIndex=index;
-    } else if(!has){renderedIndex=-1; q(".fade").hidden=true;}
+    } else if(!has || native){renderedIndex=-1; q(".fade").hidden=true;}
     const enabled=hasShadow && q(".shadow-toggle").checked;
     q(".progressive").hidden=!enabled;
     if(enabled){
@@ -197,31 +238,34 @@ function mount(panel,manifest,decoded,standalone=false){
   q(".trend-review__timeline").oninput=(e)=>select(Number(e.target.value));
   buttons.onclick=(e)=>{const b=e.target.closest("button[data-index]");if(b)select(Number(b.dataset.index))};
   q(".speed").onchange=()=>{if(ticker)start()};
-  q(".shadow-toggle").onchange=draw;q(".shadow-mode").onchange=draw;q(".opacity").oninput=draw;
+  nativeSelect.onchange=draw;q(".shadow-toggle").onchange=draw;q(".shadow-mode").onchange=draw;q(".opacity").oninput=draw;
   draw();
 }
 let currentArea=null, loadingArea=null, generation=0;
 function reconcile(){
   const area=document.getElementById("areaSelect")?.value;
+  const includeRelease=isCustomerScan7Release(release) && document.getElementById("surveySelect")?.value===release.releaseId && RELEASE_ANIMATION_AREAS.includes(area);
+  const key=area+":"+includeRelease;
   for(const id of ["area2","area4"]){const el=document.getElementById("local-"+id+"-animation");if(el)el.hidden=area!==id;}
   const standalone=(area==="area8" && document.documentElement.dataset.localVolumeSafety==="area8");
   const panel=document.getElementById(standalone?"local-"+area+"-animation":"volumeTrendPanel");
-  if(!panel || (!standalone && panel.classList.contains("is-hidden")) || !registry.areas?.[area]){
+  if(!panel || (!standalone && panel.classList.contains("is-hidden")) || (!registry.areas?.[area] && !includeRelease)){
     if(mounted || loadingArea){generation++;unmount();currentArea=null;loadingArea=null;} return;
   }
-  if(currentArea===area && mounted?.isConnected)return;
-  if(loadingArea===area)return;
-  unmount();currentArea=null;loadingArea=area;const token=++generation;
-  loadArea(area).then(result=>{
+  if(currentArea===key && mounted?.isConnected)return;
+  if(loadingArea===key)return;
+  unmount();currentArea=null;loadingArea=key;const token=++generation;
+  loadArea(area,includeRelease).then(result=>{
     if(token!==generation)return;
     loadingArea=null;
-    if(area!==document.getElementById("areaSelect")?.value || !panel.isConnected){reconcile();return}
-    if(result){currentArea=area;mount(panel,result.manifest,result.decoded,standalone)}
+    if(area!==document.getElementById("areaSelect")?.value || includeRelease!==(isCustomerScan7Release(release) && document.getElementById("surveySelect")?.value===release.releaseId && RELEASE_ANIMATION_AREAS.includes(area)) || !panel.isConnected || (!standalone && panel.classList.contains("is-hidden"))){reconcile();return}
+    if(result){currentArea=key;mount(panel,result.manifest,result.decoded,standalone)}
   }).catch(err=>{if(token===generation){loadingArea=null;console.error("Trend review unavailable",err)}});
 }
 new MutationObserver(reconcile).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
-document.addEventListener("change",e=>{if(e.target?.id==="areaSelect")setTimeout(reconcile,0)});
+document.addEventListener("change",e=>{if(["areaSelect","surveySelect"].includes(e.target?.id))setTimeout(reconcile,0)});
 reconcile();
+
 
 
 
