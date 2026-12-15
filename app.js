@@ -923,6 +923,7 @@ async function buildDatasetForProject(projectId, projectMeta, areasPayload, scan
       ...(volumeChangePayload?.volumeChangeComparisons || baseProject?.volumeChangeComparisons || {}),
       ...(approvedRelease?.volumeChangeComparisons || {})
     },
+    customerDeliveryRelease: approvedRelease,
     projectAreaList,
     projectAreaBaselines,
     singleScanMessage: projectMeta?.singleScanMessage || "Change monitoring will become available after the second comparable survey."
@@ -3372,7 +3373,104 @@ async function renderVolumePrevious() {
       `;
 }
 
-function renderRecoveredVolumeReview(area, areaDataset) {
+function renderVolumeTrendState(area, data, releaseSelected = false) {
+    els.volumeTrendPanel.classList.toggle("is-hidden", !data && !releaseSelected); if (releaseSelected && els.volumeTrendIntro) els.volumeTrendIntro.textContent = "Registered trend classification and statistics for the selected area.";
+    if (!data) {
+      state.volumeLightboxLegendItems = [];
+      els.volumeTrendBody.innerHTML = releaseSelected ? `<article class="card"><h3>Trend data unavailable</h3><p>The registered trend file could not be loaded. No historic data have been substituted.</p></article>` : "";
+      return;
+    }
+
+    const pairSummaries = releaseSelected ? releaseTrendPairSummaries(data.stats) : trendPairSummaries(data.stats, area.id);
+    const trendClasses = sortedTrendClasses(data.stats.trend_classes || []);
+    const topClass = trendClasses[0] || null;
+    const roundCount = trendRoundCount(data.stats);
+    const trendScopeNote = releaseSelected ? 'The delivered trend classification is shown as registered. Some source interval metadata refers to earlier pairs, so it is not presented as proof that every class spans all seven surveys.' : trendScopeNoteForArea(area.id, data.stats);
+    const trendMetaSummary = (!releaseSelected && trendMetaSummaryForArea(area.id, data.stats))
+      || `${formatSquareMetres(data.stats.classified_area?.valid_area_m2 || 0)} reviewed | ${fixed(data.stats.classified_area?.coverage_percent_of_boundary || 0, 1)}% coverage | ${fixed(data.stats.classification_threshold_m || 0, 2)} m threshold`;
+    const trendImageSrc = trendImageSrcForArea(area.id, data.imageSrc);
+    const trendMapCaption = releaseSelected ? 'Registered trend classification map. Refer to the F-to-G comparison imagery and zone statistics for the latest interval.' : trendMapCaptionForArea(area.id, roundCount);
+    const showTrendClasses = shouldShowTrendClasses(area.id);
+    state.volumeLightboxLegendItems = trendClasses.map((item) => ({
+      label: item.label,
+      description: trendClassExplanation(item.key),
+      meta: `${formatSquareMetres(item.area_m2)} | ${fixed(item.percent_of_classified_area, 1)}% of the classified area`,
+      color: `rgb(${item.color_rgba.slice(0, 3).join(",")})`
+    }));
+    els.volumeTrendBody.innerHTML = `
+      <div class="volume-trend-top">
+        <div class="volume-trend-callout">
+          <div class="volume-trend-callout__head">
+            <div>
+              <span class="eyebrow">Plain-English takeaway</span>
+              <h3>${escapeHtml(data.manifest?.summary?.top_trend_class || topClass?.label || "Trend review")}</h3>
+            </div>
+            <p class="volume-trend-meta">${escapeHtml(trendMetaSummary)}</p>
+          </div>
+          <p>${escapeHtml(releaseSelected ? 'Largest registered mapped class: ' + (topClass?.label || 'not reported') + '.' : trendHeadline(topClass))}</p>
+          ${trendScopeNote ? `<p class="volume-trend-note">${escapeHtml(trendScopeNote)}</p>` : ""}
+        </div>
+        <div class="volume-trend-pairs" data-card-count="${escapeAttr(String(pairSummaries.length))}">
+          ${pairSummaries.map((item) => `
+            <article class="volume-trend-pair-card">
+              <p class="eyebrow">${escapeHtml(item.label)}</p>
+              <h3>${escapeHtml(item.readoutTitle)}</h3>
+              <p>${escapeHtml(item.readoutCopy)}</p>
+              <div class="volume-card__grid">
+                <div class="volume-mini volume-mini--gain">
+                  <span class="muted">Material added</span>
+                  <strong>${escapeHtml(formatVolume(item.added))}</strong>
+                </div>
+                <div class="volume-mini volume-mini--loss">
+                  <span class="muted">Material removed</span>
+                  <strong>${escapeHtml(formatVolume(item.removed))}</strong>
+                </div>
+                <div class="volume-mini volume-mini--net">
+                  <span class="muted">Overall balance</span>
+                  <strong>${escapeHtml(formatVolume(item.net))}</strong>
+                </div>
+              </div>
+              <p class="muted">${escapeHtml(item.supportingCopy)}</p>
+            </article>
+          `).join("")}
+        </div>
+      </div>
+      <figure class="volume-trend-map" data-area-id="${escapeAttr(area.id)}">
+        <button
+          class="volume-trend-map__button"
+          type="button"
+          data-volume-lightbox-src="${escapeAttr(trendImageSrc)}"
+          data-volume-lightbox-eyebrow="Trend analysis map"
+          data-volume-lightbox-title="${escapeAttr(trendLightboxTitleForArea(area.id, area.label))}"
+          data-volume-lightbox-caption="${escapeAttr(releaseSelected ? trendMapCaption : trendLightboxCaptionForArea(area.id))}"
+          data-volume-lightbox-alt="Trend classification map for ${escapeAttr(trendLightboxTitleForArea(area.id, area.label))}"
+          data-volume-lightbox-legend="trend-map"
+        >
+          <div class="volume-trend-map__stage">
+            <img data-trend-map-image src="${escapeAttr(trendImageSrc)}" alt="Trend classification map for ${escapeAttr(trendLightboxTitleForArea(area.id, area.label))}">
+          </div>
+        </button>
+        <figcaption class="muted">${escapeHtml(trendMapCaption)}</figcaption>
+      </figure>
+      ${showTrendClasses ? `
+        <div class="volume-trend-classes">
+          ${trendClasses.map((item) => `
+            <article class="volume-trend-class-card">
+              <div class="volume-trend-class-card__head">
+                <span class="volume-trend-swatch" style="background: rgb(${item.color_rgba.slice(0, 3).join(",")});"></span>
+                <strong>${escapeHtml(item.label)}</strong>
+              </div>
+              <p>${escapeHtml(trendClassExplanation(item.key))}</p>
+              <p class="muted">${escapeHtml(`${formatSquareMetres(item.area_m2)} | ${fixed(item.percent_of_classified_area, 1)}% of the classified area`)}</p>
+            </article>
+          `).join("")}
+        </div>
+      ` : ""}
+    `;
+    prepareTrendMapImages(els.volumeTrendBody);
+}
+
+function renderRecoveredVolumeReview(area, areaDataset, release = null) {
   const polygons = Array.isArray(areaDataset?.polygons) ? areaDataset.polygons : [];
   if (!polygons.length) return;
   const totals = polygons.reduce((summary, item) => ({
@@ -3389,16 +3487,16 @@ function renderRecoveredVolumeReview(area, areaDataset) {
     metric("Monitored sandbars", String(polygons.length), area.overviewCode),
     metric("Total gain", formatVolume(totals.gain), "Recovered F-to-G source record"),
     metric("Total loss", formatVolume(totals.loss), "Recovered F-to-G source record"),
-    metric("Net change", formatVolume(totals.net), "Scientific review pending")
+    metric("Net change", formatVolume(totals.net), "Source-reported F-to-G result")
   ].join("");
   els.volumeMethod.innerHTML = [
     detail("Comparison pair", "Survey Round 6 compared with Scan 7."),
     detail("Calculation method", areaDataset.method || "Existing downstream F-to-G volumetric comparison recovery."),
-    detail("Review status", "Recovered numerical values are visible for local acceptance only. They are not scientifically approved or customer-published.")
+    detail("Review status", release?.scientificApproval === "operator-accepted-with-disclosed-coverage-limitations" ? "Operator accepted for customer delivery, with disclosed coverage limitations. Independent accuracy evidence was not recovered." : "Recovered results remain subject to scientific review.")
   ].join("");
   els.volumeNarrative.innerHTML = detail(
-    "Scientific review required",
-    "These are existing downstream gain, loss and net figures. They have not been recalculated for this candidate; the recorded matching-cell percentages remain attached to each monitoring zone."
+    "Coverage and interpretation",
+    "These are existing downstream gain, loss and net figures. They have not been recalculated. Matching-cell percentages are common-coverage measures, not independent accuracy estimates."
   );
   els.volumeAreaGrid.innerHTML = polygons.map((item) => `
     <article class="card">
@@ -3407,14 +3505,14 @@ function renderRecoveredVolumeReview(area, areaDataset) {
           <p class="muted">${escapeHtml(area.overviewCode)} - recovered F-to-G statistic</p>
           <h3>${escapeHtml(item.label)}</h3>
         </div>
-        <span class="chip">${escapeHtml(item.confidence || "Scientific review pending")}</span>
+        <span class="chip">${escapeHtml(item.matchingCells ? item.matchingCells + " matching cells" : item.confidence || "Coverage not stated")}</span>
       </div>
       <div class="volume-card__grid">
         <div class="volume-mini volume-mini--gain"><span class="muted">Gain</span><strong>${escapeHtml(formatVolume(item.gainM3))}</strong></div>
         <div class="volume-mini volume-mini--loss"><span class="muted">Loss</span><strong>${escapeHtml(formatVolume(item.lossM3))}</strong></div>
         <div class="volume-mini volume-mini--net"><span class="muted">Net</span><strong>${escapeHtml(formatVolume(item.netM3))}</strong></div>
       </div>
-      <p>${escapeHtml(item.summary || "Existing downstream statistic awaiting scientific review.")}</p>
+      <p>${escapeHtml(item.summary || "Existing downstream statistic; interpret alongside its matching coverage.")}</p>
     </article>
   `).join("");
 }
@@ -3426,8 +3524,21 @@ async function renderVolume() {
   const reviewKey = state.surveyId + ':' + currentAreaSelection?.id;
   const reviewToken = window.__localVolumeToken = (window.__localVolumeToken || 0) + 1;
   const stillCurrent = () => window.__localVolumeToken === reviewToken && state.surveyId + ':' + currentArea()?.id === reviewKey;
-  if(window.__localVolumeKey !== reviewKey){window.__localVolumeKey=reviewKey;renderVolumeReferenceGallery([]);document.getElementById('volumeViewerFrame')?.removeAttribute('src');const v=document.getElementById('volumeViewerPanel');if(v)v.style.visibility='hidden';const summary=document.getElementById('volumeSummary');if(summary)summary.textContent='Loading the selected survey and area…';}
-  const recoveredScan7Volume = project.volumeChangeComparisons?.[state.surveyId]?.areas?.[currentAreaSelection?.id] || null;
+  if (window.__localVolumeKey !== reviewKey) {
+    window.__localVolumeKey = reviewKey;
+    renderVolumeReferenceGallery([]);
+    document.getElementById("volumeViewerFrame")?.removeAttribute("src");
+    const viewer = document.getElementById("volumeViewerPanel");
+    if (viewer) viewer.style.visibility = "hidden";
+    const summary = document.getElementById("volumeSummary");
+    if (summary) summary.textContent = "Loading the selected survey and area…";
+    els.volumeTrendBody.innerHTML = "";
+    els.volumeMetricGrid.innerHTML = "";
+    els.volumeAreaGrid.innerHTML = "";
+    state.volumeLightboxLegendItems = [];
+  }
+  const deliveryRelease = selectedCustomerRelease(project, state.surveyId);
+  const recoveredScan7Volume = deliveryRelease ? project.volumeChangeComparisons?.[state.surveyId]?.areas?.[currentAreaSelection?.id] || null : null;
   const isArea8 = currentAreaSelection?.id === "area8";
   const hasRecoveredScan7Volume = Array.isArray(recoveredScan7Volume?.polygons) && recoveredScan7Volume.polygons.length > 0;
   const area8Blocked = isArea8 && !hasRecoveredScan7Volume;
@@ -3447,6 +3558,7 @@ async function renderVolume() {
     if (viewerPanel) viewerPanel.classList.add("is-hidden");
     renderVolumeQuickAreas(liveVolumeAreaIds(project), currentAreaSelection.id);
     renderVolumeReferenceGallery([]);
+    els.volumeReferencePanel.classList.add("is-hidden");
     els.volumeMetricGrid.classList.add("is-hidden");
     els.volumeMetricGrid.innerHTML = "";
     els.volumeTrendPanel.classList.remove("is-hidden");
@@ -3471,6 +3583,7 @@ async function renderVolume() {
 
   // Withhold the entire Area 8 volume panel while the historical E-F provenance is unsafe.
   if (isArea8) {
+    if (deliveryRelease) setVolumeUnsupportedAreaLayout(false);
     document.getElementById("volumeViewerFrame")?.removeAttribute("src");
     try { renderVolumeQuickAreas(liveVolumeAreaIds(project), currentAreaSelection.id); } catch (_) {}
     // Clear the prior area immediately while these reference maps load.
@@ -3487,8 +3600,16 @@ async function renderVolume() {
       { comparisonKey: item.key, group: "classification", eyebrow: "Gain and loss classes", title: item.label, src: area8ReferenceAssets[index * 2 + 1], alt: item.label + " gain and loss map" }
     ]);
     els.volumeImageSummary.textContent = "Historical reference maps are preliminary: survey registration, surface classification and reporting boundaries remain under review.";
-    renderVolumeReferenceGallery(area8Cards, { grouped: true });
-    renderRecoveredVolumeReview(currentAreaSelection, recoveredScan7Volume);
+    const releaseCards = releaseVolumeReferenceCards(project, state.surveyId, currentAreaSelection);
+    renderVolumeReferenceGallery([...releaseCards, ...area8Cards], { grouped: true });
+    if (deliveryRelease) {
+      const releaseTrend = await loadTrendData(currentAreaSelection.id, state.surveyId);
+      if (!stillCurrent()) return;
+      renderVolumeTrendState(currentAreaSelection, releaseTrend, true);
+      els.volumeImageSummary.textContent = "Registered Scan 7 comparison maps, with historical reference maps retained.";
+      els.volumeSummary.textContent = currentAreaSelection.label + ": Survey Round 6 to Scan 7.";
+    }
+    renderRecoveredVolumeReview(currentAreaSelection, recoveredScan7Volume, deliveryRelease);
     if (hasRecoveredScan7Volume) {
       const viewerPanel = document.getElementById("volumeViewerPanel");
       const viewerFrame = document.getElementById("volumeViewerFrame");
@@ -3496,8 +3617,8 @@ async function renderVolume() {
         viewerPanel.classList.remove("is-hidden");
         viewerPanel.style.visibility = "";
         document.getElementById("volumeViewerTitle").textContent = "Area 8 historic and Scan 7 comparison viewer";
-        document.getElementById("volumeViewerSummary").textContent = "Use the preserved customer viewer to inspect the available historical and Scan 7 comparison pairs. It is visual evidence only while scientific review remains pending.";
-        document.getElementById("volumeViewerGuide").innerHTML = `<div class="notice-banner" role="note"><strong>Review status:</strong> the viewer has been restored from the established customer package. Its Scan 7 comparisons are not scientifically approved or customer-published.</div>`;
+        document.getElementById("volumeViewerSummary").textContent = "Use the preserved customer viewer to inspect the available historical and Scan 7 comparison pairs.";
+        document.getElementById("volumeViewerGuide").innerHTML = `<div class="notice-banner" role="note"><strong>Coverage limitation:</strong> matching-cell coverage is not a measure of survey accuracy. Compare the registered viewer with the supporting maps and statistics.</div>`;
         viewerFrame.style.minHeight = "820px";
         viewerFrame.parentElement.style.minHeight = "820px";
         viewerFrame.src = "/public/projects/padstow-estuary/viewer-area8-local/index.html?embed=1";
@@ -3677,7 +3798,7 @@ async function renderVolume() {
   const currentImageExists = Boolean(currentImageSrc);
   const useSinglePreview = previewMode === "single" && Boolean(previewImageSrc);
   const usePairedPreview = previewMode === "pair" && Boolean(previewBaselineImageSrc) && Boolean(previewCurrentImageSrc);
-  const allReferenceMaps = comparisonDefinitions.flatMap((item, index) => {
+  const historicReferenceMaps = comparisonDefinitions.flatMap((item, index) => {
     const assets = comparisonAssetsByKey[item.key] || {};
     return [
       assets.height ? {
@@ -3704,6 +3825,7 @@ async function renderVolume() {
       } : null
     ].filter(Boolean);
   });
+  const allReferenceMaps = [...releaseVolumeReferenceCards(project, state.surveyId, area), ...historicReferenceMaps];
   const availableComparisonKeys = [...new Set(allReferenceMaps.map((item) => item.comparisonKey))];
   const availableReferenceMapCount = allReferenceMaps.length;
 
@@ -3771,118 +3893,20 @@ async function renderVolume() {
     setVolumeUnsupportedAreaLayout(false);
     renderVolumeQuickAreas(liveAreaIds, currentAreaSelection.id);
     setViewerState(Boolean(viewerEmbedUrl));
-    els.volumeTrendPanel.classList.add("is-hidden");
-    state.volumeLightboxLegendItems = [];
-    els.volumeTrendBody.innerHTML = "";
+    renderVolumeTrendState(area, trendData, true);
     renderVolumeReferenceGallery(allReferenceMaps, { grouped: true });
-    els.volumeSummary.textContent = `${area.label}: recovered Survey Round 6 to Scan 7 volumetric statistics are shown below for scientific review.`;
-    els.volumeImageSummary.textContent = "Historical comparison maps remain available as context. They do not constitute an approved Scan 7 trend result.";
+    els.volumeSummary.textContent = `${area.label}: Survey Round 6 to Scan 7 volumetric statistics.`;
+    els.volumeImageSummary.textContent = "Registered Scan 7 height-change and gain/loss maps, trend frames where delivered, and available historical reference maps.";
     els.volumeSandboxBanner.innerHTML = `
-      <strong>Scan 7 volumetric review</strong>
-      <p>Recovered F-to-G statistics are available for local acceptance only. Scientific approval and customer publication remain pending.</p>
+      <strong>Scan 7 volumetric comparison</strong>
+      <p>Recovered F-to-G results. Matching-cell coverage indicates common coverage, not independent accuracy.</p>
     `;
-    renderRecoveredVolumeReview(area, areaDataset);
+    renderRecoveredVolumeReview(area, areaDataset, deliveryRelease);
     return;
   }
 
-  const setTrendState = (data) => {
-    els.volumeTrendPanel.classList.toggle("is-hidden", !data);
-    if (!data) {
-      state.volumeLightboxLegendItems = [];
-      els.volumeTrendBody.innerHTML = "";
-      return;
-    }
 
-    const pairSummaries = trendPairSummaries(data.stats, area.id);
-    const trendClasses = sortedTrendClasses(data.stats.trend_classes || []);
-    const topClass = trendClasses[0] || null;
-    const roundCount = trendRoundCount(data.stats);
-    const trendScopeNote = trendScopeNoteForArea(area.id, data.stats);
-    const trendMetaSummary = trendMetaSummaryForArea(area.id, data.stats)
-      || `${formatSquareMetres(data.stats.classified_area?.valid_area_m2 || 0)} reviewed | ${fixed(data.stats.classified_area?.coverage_percent_of_boundary || 0, 1)}% coverage | ${fixed(data.stats.classification_threshold_m || 0, 2)} m threshold`;
-    const trendImageSrc = trendImageSrcForArea(area.id, data.imageSrc);
-    const trendMapCaption = trendMapCaptionForArea(area.id, roundCount);
-    const showTrendClasses = shouldShowTrendClasses(area.id);
-    state.volumeLightboxLegendItems = trendClasses.map((item) => ({
-      label: item.label,
-      description: trendClassExplanation(item.key),
-      meta: `${formatSquareMetres(item.area_m2)} | ${fixed(item.percent_of_classified_area, 1)}% of the classified area`,
-      color: `rgb(${item.color_rgba.slice(0, 3).join(",")})`
-    }));
-    els.volumeTrendBody.innerHTML = `
-      <div class="volume-trend-top">
-        <div class="volume-trend-callout">
-          <div class="volume-trend-callout__head">
-            <div>
-              <span class="eyebrow">Plain-English takeaway</span>
-              <h3>${escapeHtml(data.manifest.summary?.top_trend_class || topClass?.label || "Trend review")}</h3>
-            </div>
-            <p class="volume-trend-meta">${escapeHtml(trendMetaSummary)}</p>
-          </div>
-          <p>${escapeHtml(trendHeadline(topClass))}</p>
-          ${trendScopeNote ? `<p class="volume-trend-note">${escapeHtml(trendScopeNote)}</p>` : ""}
-        </div>
-        <div class="volume-trend-pairs" data-card-count="${escapeAttr(String(pairSummaries.length))}">
-          ${pairSummaries.map((item) => `
-            <article class="volume-trend-pair-card">
-              <p class="eyebrow">${escapeHtml(item.label)}</p>
-              <h3>${escapeHtml(item.readoutTitle)}</h3>
-              <p>${escapeHtml(item.readoutCopy)}</p>
-              <div class="volume-card__grid">
-                <div class="volume-mini volume-mini--gain">
-                  <span class="muted">Material added</span>
-                  <strong>${escapeHtml(formatVolume(item.added))}</strong>
-                </div>
-                <div class="volume-mini volume-mini--loss">
-                  <span class="muted">Material removed</span>
-                  <strong>${escapeHtml(formatVolume(item.removed))}</strong>
-                </div>
-                <div class="volume-mini volume-mini--net">
-                  <span class="muted">Overall balance</span>
-                  <strong>${escapeHtml(formatVolume(item.net))}</strong>
-                </div>
-              </div>
-              <p class="muted">${escapeHtml(item.supportingCopy)}</p>
-            </article>
-          `).join("")}
-        </div>
-      </div>
-      <figure class="volume-trend-map" data-area-id="${escapeAttr(area.id)}">
-        <button
-          class="volume-trend-map__button"
-          type="button"
-          data-volume-lightbox-src="${escapeAttr(trendImageSrc)}"
-          data-volume-lightbox-eyebrow="Trend analysis map"
-          data-volume-lightbox-title="${escapeAttr(trendLightboxTitleForArea(area.id, area.label))}"
-          data-volume-lightbox-caption="${escapeAttr(trendLightboxCaptionForArea(area.id))}"
-          data-volume-lightbox-alt="Trend classification map for ${escapeAttr(trendLightboxTitleForArea(area.id, area.label))}"
-          data-volume-lightbox-legend="trend-map"
-        >
-          <div class="volume-trend-map__stage">
-            <img data-trend-map-image src="${escapeAttr(trendImageSrc)}" alt="Trend classification map for ${escapeAttr(trendLightboxTitleForArea(area.id, area.label))}">
-          </div>
-        </button>
-        <figcaption class="muted">${escapeHtml(trendMapCaption)}</figcaption>
-      </figure>
-      ${showTrendClasses ? `
-        <div class="volume-trend-classes">
-          ${trendClasses.map((item) => `
-            <article class="volume-trend-class-card">
-              <div class="volume-trend-class-card__head">
-                <span class="volume-trend-swatch" style="background: rgb(${item.color_rgba.slice(0, 3).join(",")});"></span>
-                <strong>${escapeHtml(item.label)}</strong>
-              </div>
-              <p>${escapeHtml(trendClassExplanation(item.key))}</p>
-              <p class="muted">${escapeHtml(`${formatSquareMetres(item.area_m2)} | ${fixed(item.percent_of_classified_area, 1)}% of the classified area`)}</p>
-            </article>
-          `).join("")}
-        </div>
-      ` : ""}
-    `;
-    prepareTrendMapImages(els.volumeTrendBody);
-  };
-
-  setTrendState(isConfiguredComparison ? null : trendData);
+  renderVolumeTrendState(area, isConfiguredComparison ? null : trendData);
   els.volumeMetricGrid.classList.toggle("is-hidden", !isConfiguredComparison);
 
   els.volumeSandboxBanner.innerHTML = isConfiguredComparison
@@ -5840,11 +5864,74 @@ function formatSquareMetres(value) {
   return `${number.toLocaleString("en-GB", { maximumFractionDigits: 0 })} m2`;
 }
 
+// The release contract is the source of truth for selected customer-release assets.
+function selectedCustomerRelease(project = currentProject(), surveyId = state.surveyId) {
+  const release = project?.customerDeliveryRelease;
+  return release?.releaseId === surveyId ? release : null;
+}
+
+function releaseAreaOutputs(project, surveyId, areaId, types) {
+  return (selectedCustomerRelease(project, surveyId)?.outputs || []).filter(item =>
+    item.areaId === areaId && types.includes(item.type) &&
+    item.technicalValidation === "passed" && item.deliveryClass !== "internal-restricted");
+}
+
+function releaseOutputUrl(output) {
+  return "/api/release-contract/assets/" + encodeURIComponent(output.id);
+}
+
+function releaseVolumeReferenceCards(project, surveyId, area) {
+  return releaseAreaOutputs(project, surveyId, area.id, ["comparison-height", "comparison-classification", "trend-animation-frame", "trend-animation-continuous-frame"]).map(output => {
+    const file = String(output.path).split("/").pop() || "";
+    const animation = output.type.startsWith("trend-animation");
+    const comparison = file.match(/^area[1-8]_FG(?:_([a-z0-9-]+))?_(?:height|classification)\.png$/i);
+    const frame = file.match(/^area[1-8](?:_([a-z0-9-]+))?_([A-G]{2})_animation(?:_continuous)?\.png$/i);
+    const zone = (animation ? frame?.[1] : comparison?.[1]) || "";
+    const zoneLabel = zone ? zone.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase()) : area.label;
+    const pair = animation ? frame?.[2]?.toUpperCase() : "FG";
+    const label = pair ? "Survey " + (pair.charCodeAt(0)-64) + " vs Survey " + (pair.charCodeAt(1)-64) : "Registered trend frame";
+    const group = animation ? "animation" : output.type === "comparison-height" ? "height" : "classification";
+    return {
+      comparisonKey: (pair || "").toLowerCase() + "-" + zone,
+      group, eyebrow: group === "height" ? "Height change analysis" : group === "classification" ? "Gain and loss classes" : "Trend sequence",
+      title: label + " — " + zoneLabel + (output.type === "trend-animation-continuous-frame" ? " (continuous)" : ""),
+      badge: pair === "FG" ? "Scan 7" : pair || "Registered",
+      src: releaseOutputUrl(output),
+      alt: zoneLabel + " " + label + " " + group,
+      caption: animation ? "Registered trend presentation frame for the indicated survey pair." : "Registered F-to-G comparison map. Review alongside the matching-cell coverage and the original processing limitations."
+    };
+  });
+}
+
+function releaseTrendPairSummaries(stats) {
+  return (stats?.classification_inputs?.cumulative_pairs || []).flatMap(item => {
+    const pair = /^([A-G])->([A-G])$/.exec(item?.pair || "");
+    const v = item?.volume_stats;
+    if (!pair || !v || !["added_volume_m3","removed_volume_m3","net_volume_m3"].every(k => typeof v[k] === "number" && Number.isFinite(v[k]))) return [];
+    const label = "Survey " + (pair[1].charCodeAt(0)-64) + " vs Survey " + (pair[2].charCodeAt(0)-64);
+    return [{ key: pair[1]+pair[2], label, added: v.added_volume_m3, removed: v.removed_volume_m3, net: v.net_volume_m3, readoutTitle: v.net_volume_m3 >= 0 ? "Net build-up" : "Net lowering", readoutCopy: "Source-reported comparison figures for this interval.", supportingCopy: [item.date_range, Number.isFinite(v.matching_cells_percent) ? fixed(v.matching_cells_percent,1)+"% matching cells" : null].filter(Boolean).join(" • ") }];
+  });
+}
+
 function currentTrendAreaPaths(areaId) {
   return currentProjectContent()?.trendAssets?.[areaId] || null;
 }
 
-async function loadTrendData(areaId) {
+async function loadTrendData(areaId, surveyId = state.surveyId) {
+  const project = currentProject();
+  if (selectedCustomerRelease(project, surveyId)) {
+    const outputs = releaseAreaOutputs(project, surveyId, areaId, ["trend-stats","trend-classification"]);
+    const statsOutput = outputs.find(item => item.type === "trend-stats");
+    const imageOutput = outputs.find(item => item.type === "trend-classification");
+    if (!statsOutput || !imageOutput) return null;
+    // Restricted raw manifests are intentionally not delivered. The existing
+    // stats JSON and classified image are the customer-safe presentation data.
+    const response = await fetch(releaseOutputUrl(statsOutput), { cache: "no-store" }).catch(() => null);
+    if (!response?.ok) return null;
+    const stats = await response.json().catch(() => null);
+    if (!stats || !Array.isArray(stats.trend_classes) || !stats.trend_classes.length) return null;
+    return { manifest: {}, stats, imageSrc: releaseOutputUrl(imageOutput), deliveryRelease: true };
+  }
   const areaTrendPaths = currentTrendAreaPaths(areaId);
   if (!areaTrendPaths) {
     return null;
@@ -6461,6 +6548,11 @@ function renderVolumeReferenceGallery(cards, options = {}) {
         key: "classification",
         title: "Gain and loss classes",
         copy: "Simplified gain/loss class views for the same comparison set."
+      },
+      {
+        key: "animation",
+        title: "Trend sequence frames",
+        copy: "Registered presentation frames for the available survey intervals."
       }
     ].map((group) => ({
       ...group,
