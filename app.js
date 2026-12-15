@@ -722,6 +722,30 @@ async function loadSiteSession() {
   return response.json().catch(() => ({ authenticated: false }));
 }
 
+// Retain the approved release ID; present its recorded survey dates using the
+// same customer-facing round nomenclature as the historic catalogue.
+function customerSurveyRoundLabel(release, captureDates = []) {
+  const fallback = release?.survey?.label || release?.releaseId || "";
+  const match = release?.projectId === "padstow-estuary"
+    ? /^padstow-scan(\d+)-/.exec(release.releaseId || "") : null;
+  if (!match) return fallback;
+  const parse = value => {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+    const date = new Date(value + "T00:00:00Z");
+    return Number.isNaN(date.getTime()) ? null : date;
+  };
+  const validCaptures = captureDates.filter(value => parse(value)).sort();
+  const start = parse(release.survey?.dateFrom) || parse(validCaptures[0]);
+  const end = parse(release.survey?.dateTo) || parse(validCaptures.at(-1)) || start;
+  if (!start || !end || end < start) return fallback;
+  const formatter = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const sameMonth = start.getUTCMonth() === end.getUTCMonth() && start.getUTCFullYear() === end.getUTCFullYear();
+  const dateRange = start.getTime() === end.getTime() ? formatter.format(start)
+    : sameMonth ? start.getUTCDate() + (end.getUTCDate() - start.getUTCDate() === 1 ? " and " : "-") + formatter.format(end)
+    : formatter.format(start) + " to " + formatter.format(end);
+  return "Survey Round " + Number(match[1]) + " - " + dateRange;
+}
+
 async function loadProjectDataset() {
   if (window.location.protocol === "file:") {
     const inlineData = window.__FSM_PROJECTS__;
@@ -775,7 +799,7 @@ async function loadProjectDataset() {
       ...(scansPayload.surveys || []).filter((survey) => survey.id !== release.releaseId),
       {
         id: release.releaseId,
-        label: release.survey?.label || release.releaseId,
+        label: customerSurveyRoundLabel(release, dates),
         shortDate: release.survey?.shortDate || dates[0] || "Published release",
         dateFrom: release.survey?.dateFrom || dates[0] || "",
         dateTo: release.survey?.dateTo || dates.at(-1) || "",
