@@ -3624,13 +3624,14 @@ async function renderVolume() {
       { comparisonKey: item.key, group: "classification", eyebrow: "Gain and loss classes", title: item.label, src: area8ReferenceAssets[index * 2 + 1], alt: item.label + " gain and loss map" }
     ]);
     els.volumeImageSummary.textContent = "Historical reference maps are preliminary: survey registration, surface classification and reporting boundaries remain under review.";
-    const releaseCards = releaseVolumeReferenceCards(project, state.surveyId, currentAreaSelection);
-    renderVolumeReferenceGallery([...releaseCards, ...area8Cards], { grouped: true });
+    const releaseCards = await releaseVolumeReferenceCards(project, state.surveyId, currentAreaSelection);
+    if (!stillCurrent()) return;
+    renderVolumeReferenceGallery(mergeVolumeReferenceCards(releaseCards, area8Cards), { grouped: true });
     if (deliveryRelease) {
       const releaseTrend = await loadTrendData(currentAreaSelection.id, state.surveyId);
       if (!stillCurrent()) return;
       renderVolumeTrendState(currentAreaSelection, releaseTrend, true);
-      els.volumeImageSummary.textContent = "Registered Scan 7 comparison maps, with historical reference maps retained.";
+      els.volumeImageSummary.textContent = releaseCards.length ? "Finished survey comparison reports. Only available, correctly identified survey pairs are shown." : "Historical finished reference maps. The recovered Scan 7 report sheets will appear here once their verified review package is staged.";
       els.volumeSummary.textContent = currentAreaSelection.label + ": Survey Round 6 to Scan 7.";
     }
     renderRecoveredVolumeReview(currentAreaSelection, recoveredScan7Volume, deliveryRelease);
@@ -3849,7 +3850,9 @@ async function renderVolume() {
       } : null
     ].filter(Boolean);
   });
-  const allReferenceMaps = [...releaseVolumeReferenceCards(project, state.surveyId, area), ...historicReferenceMaps];
+  const releaseCards = await releaseVolumeReferenceCards(project, state.surveyId, area);
+  if (!stillCurrent()) return;
+  const allReferenceMaps = mergeVolumeReferenceCards(releaseCards, historicReferenceMaps);
   const availableComparisonKeys = [...new Set(allReferenceMaps.map((item) => item.comparisonKey))];
   const availableReferenceMapCount = allReferenceMaps.length;
 
@@ -3920,7 +3923,7 @@ async function renderVolume() {
     renderVolumeTrendState(area, trendData, true);
     renderVolumeReferenceGallery(allReferenceMaps, { grouped: true });
     els.volumeSummary.textContent = `${area.label}: Survey Round 6 to Scan 7 volumetric statistics.`;
-    els.volumeImageSummary.textContent = "Registered Scan 7 height-change and gain/loss maps, trend frames where delivered, and available historical reference maps.";
+    els.volumeImageSummary.textContent = releaseCards.length ? "Finished survey comparison reports. Only available, correctly identified survey pairs are shown." : "Historical finished reference maps. The recovered Scan 7 report sheets will appear here once their verified review package is staged.";
     els.volumeSandboxBanner.innerHTML = `
       <strong>Scan 7 volumetric comparison</strong>
       <p>Recovered F-to-G results. Matching-cell coverage indicates common coverage, not independent accuracy.</p>
@@ -5904,29 +5907,24 @@ function releaseOutputUrl(output) {
   return "/api/release-contract/assets/" + encodeURIComponent(output.id);
 }
 
-function releaseVolumeReferenceCards(project, surveyId, area) {
-  return releaseAreaOutputs(project, surveyId, area.id, ["comparison-height", "comparison-classification", "trend-animation-frame", "trend-animation-continuous-frame"]).map(output => {
-    const file = String(output.path).split("/").pop() || "";
-    const animation = output.type.startsWith("trend-animation");
-    const comparison = file.match(/^area[1-8]_FG(?:_([a-z0-9-]+))?_(?:height|classification)\.png$/i);
-    const frame = file.match(/^area[1-8](?:_([a-z0-9-]+))?_([A-G]{2})_animation(?:_continuous)?\.png$/i);
-    const zone = (animation ? frame?.[1] : comparison?.[1]) || "";
-    const zoneLabel = zone ? zone.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase()) : area.label;
-    const pair = animation ? frame?.[2]?.toUpperCase() : "FG";
-    const label = pair ? "Survey " + (pair.charCodeAt(0)-64) + " vs Survey " + (pair.charCodeAt(1)-64) : "Registered trend frame";
-    const group = animation ? "animation" : output.type === "comparison-height" ? "height" : "classification";
-    return {
-      comparisonKey: (pair || "").toLowerCase() + "-" + zone,
-      group, eyebrow: group === "height" ? "Height change analysis" : group === "classification" ? "Gain and loss classes" : "Trend sequence",
-      title: label + " — " + zoneLabel + (output.type === "trend-animation-continuous-frame" ? " (continuous)" : ""),
-      badge: pair === "FG" ? "Scan 7" : pair || "Registered",
-      src: releaseOutputUrl(output),
-      alt: zoneLabel + " " + label + " " + group,
-      caption: animation ? "Registered trend presentation frame for the indicated survey pair." : "Registered F-to-G comparison map. Review alongside the matching-cell coverage and the original processing limitations."
-    };
+async function releaseVolumeReferenceCards(project, surveyId, area) {
+  const release = selectedCustomerRelease(project, surveyId);
+  if (!release) return [];
+  const {finishedReportSheets,loadReviewSheets} = await import("/public/projects/padstow-estuary/trend-animation/release-trend-frames.mjs");
+  const manifest = await loadReviewSheets(release);
+  const sheets = finishedReportSheets(release, area.id, manifest);
+  const cards = sheets.map(sheet => {
+    const label = "Survey " + (sheet.pair.charCodeAt(0)-96) + " vs Survey " + (sheet.pair.charCodeAt(1)-96);
+    return {comparisonKey:sheet.pair,group:sheet.type,eyebrow:sheet.type==="height"?"Height change analysis":"Gain and loss classes",title:label,src:sheet.url,alt:area.label+" "+label+" "+sheet.type,caption:"Original survey comparison report sheet."};
   });
+  // No raw zone tiles or trend frames belong in the Reference Maps gallery.
+  return cards;
 }
-
+function mergeVolumeReferenceCards(latest, historical) {
+  const merged = new Map();
+  for (const card of [...historical,...latest]) if (card?.src) merged.set(card.group+":"+card.comparisonKey,card);
+  return [...merged.values()].sort((a,b)=>String(a.comparisonKey).localeCompare(String(b.comparisonKey)));
+}
 function releaseTrendPairSummaries(stats) {
   return (stats?.classification_inputs?.cumulative_pairs || []).flatMap(item => {
     const pair = /^([A-G])->([A-G])$/.exec(item?.pair || "");
@@ -6574,9 +6572,19 @@ function renderVolumeReferenceGallery(cards, options = {}) {
         copy: "Simplified gain/loss class views for the same comparison set."
       },
       {
+        key: "latest-height",
+        title: "Survey 6–7 source height maps",
+        copy: "Individual reporting zones. The corresponding finished sheet is displayed only when it is registered."
+      },
+      {
+        key: "latest-classification",
+        title: "Survey 6–7 source gain and loss maps",
+        copy: "Individual reporting zones. These are not spatially combined with the historical reference sheets."
+      },
+      {
         key: "animation",
-        title: "Trend sequence frames",
-        copy: "Registered presentation frames for the available survey intervals."
+        title: "Registered trend source frames",
+        copy: "Source frames, separate from the finished reference maps."
       }
     ].map((group) => ({
       ...group,
@@ -6584,7 +6592,7 @@ function renderVolumeReferenceGallery(cards, options = {}) {
     })).filter((group) => group.items.length);
 
     els.volumeImageryGrid.innerHTML = groups.map((group) => `
-      <section class="volume-reference-group">
+      ${group.key === "animation" ? `<details class="volume-reference-group"><summary>${escapeHtml(group.title)} (${group.items.length})</summary>` : `<section class="volume-reference-group">`}
         <div class="volume-reference-group__head">
           <div>
             <p class="eyebrow">${escapeHtml(group.title)}</p>
@@ -6610,7 +6618,7 @@ function renderVolumeReferenceGallery(cards, options = {}) {
         <div class="volume-reference-group__grid">
           ${group.items.map(renderCard).join("")}
         </div>
-      </section>
+      ${group.key === "animation" ? "</details>" : "</section>"}
     `).join("");
     return;
   }
@@ -9055,4 +9063,5 @@ function escapeHtml(value) {
 function escapeAttr(value) {
   return escapeHtml(value);
 }
+
 
