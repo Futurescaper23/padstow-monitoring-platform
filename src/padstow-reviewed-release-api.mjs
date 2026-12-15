@@ -20,6 +20,16 @@ const composites = Object.freeze({
 });
 const mime = Object.freeze({ ".csv": "text/csv; charset=utf-8", ".json": "application/json; charset=utf-8", ".png": "image/png", ".webp": "image/webp" });
 const mapRootDefault = "/var/data/padstow/reviewed-reference-maps-r29";
+const sourceMapAreas = Object.freeze({ area1: "area_01", area2: "area_02", area3: "area_03", area4: "area_04", area5: "area_05", area8: "area_08" });
+const sourceMapDates = Object.freeze({ a: "2026-03-22", b: "2026-04-18", c: "2026-06-16", d: "2026-07-15", e: "2026-09-10", f: "2026-10-12", g: "2026-11-26" });
+// Recovered from the accepted r29 presentation-validation record for the
+// Area 3 continuous F-to-G frame.  These are fixed-grid presentation-cell
+// counts, not volume results, and remain explicitly provisional.
+const area3ContinuousFgSummary = Object.freeze({
+  increaseCells: 27673,
+  decreaseCells: 86195,
+  occupiedCells: 137903
+});
 
 function sha256(file) {
   const digest = crypto.createHash("sha256");
@@ -118,6 +128,8 @@ export function createReviewedReleaseApi({ applicationRoot, releaseConsumer, ref
   const root = path.resolve(applicationRoot);
   const mapRoot = path.resolve(referenceMapRoot);
   const mapManifestPath = path.resolve(process.env.PADSTOW_REFERENCE_MAP_MANIFEST || path.join(mapRoot, "reference-maps.json"));
+  const sourceMapRoot = process.env.PADSTOW_REFERENCE_MAP_SOURCE_ROOT ? path.resolve(process.env.PADSTOW_REFERENCE_MAP_SOURCE_ROOT) : null;
+  const sourceCutoutRoot = process.env.PADSTOW_AREA5_CUTOUT_ROOT ? path.resolve(process.env.PADSTOW_AREA5_CUTOUT_ROOT) : null;
   const verifiedReferences = new Map();
   const publicPath = (value) => JSON.parse(JSON.stringify(value).replaceAll("/monitoring/padstow-preview/api/release-contract", `/${apiPrefix}`));
   function mapIndex() {
@@ -127,25 +139,64 @@ export function createReviewedReleaseApi({ applicationRoot, releaseConsumer, ref
       return new Map(payload.maps.filter((item) => item && typeof item.key === "string" && typeof item.path === "string" && /^[a-f0-9]{64}$/i.test(item.sha256 || "")).map((item) => [item.key, item]));
     } catch { return new Map(); }
   }
-  function referenceAsset(key) {
-    const item = mapIndex().get(key);
-    const file = item && safe(mapRoot, item.path);
-    try {
-      if (!file || !fs.existsSync(file)) return null;
-      const stat = fs.statSync(file);
-      if (!stat.isFile()) return null;
-      const signature = `${stat.size}:${stat.mtimeMs}:${item.sha256}`;
-      if (verifiedReferences.get(file) !== signature) {
-        if (sha256(file).toLowerCase() !== item.sha256.toLowerCase()) return null;
-        verifiedReferences.set(file, signature);
+  // Local acceptance can serve the immutable finished Processing Hub report
+  // exports directly, but only when their recorded delivery-manifest checksum
+  // matches. Production continues to use its versioned persistent-disk copy.
+  function sourceReferenceAsset(item) {
+    if (!item?.key) return null;
+    if (sourceCutoutRoot && item.key.startsWith("cutout:area5:")) {
+      const [, , pair, scope] = item.key.split(":");
+      if (/^[a-f]-[b-f]$/.test(pair || "") && ["padstow-new", "rock", "wadebridge"].includes(scope)) {
+        const code = `${pair[0]}${pair[2]}`.toUpperCase();
+        const file = path.join(sourceCutoutRoot, "area_05", `${pair[0].toUpperCase()}_to_${pair[2].toUpperCase()}`, scope, `area5_${code}_${scope}_height.png`);
+        return fs.existsSync(file) ? file : null;
       }
-      return { file, contentType: contentType(file) };
-    } catch {
-      // A failed checksum read is never served.  Keep the authenticated
-      // customer process alive so that a transient disk condition is a
-      // contained missing-asset response rather than a service outage.
       return null;
     }
+    if (!sourceMapRoot || !item.key.startsWith("map:")) return null;
+    const [, areaId, pair, kind] = item.key.split(":");
+    const areaCode = sourceMapAreas[areaId];
+    if (!areaCode || !/^[a-f]-[b-g]$/.test(pair || "")) return null;
+    const [from, to] = pair.toUpperCase().split("-");
+    const folders = [`${from}_to_${to}`, `${from}-to-${to}`, `${from}-to_${to}`];
+    if (areaId === "area3" && pair === "a-f") folders.push("A_to_E");
+    const suffix = kind === "height" ? "-height-change-map.png" : "-sediment-gain-loss.png";
+    for (const folder of folders) {
+      const directory = path.join(sourceMapRoot, areaCode, "volume_rasters", folder);
+      try {
+        const candidates = fs.readdirSync(directory, { withFileTypes: true })
+          .filter((entry) => entry.isFile() && entry.name.toLowerCase().startsWith(`${areaCode}-`) && entry.name.endsWith(suffix))
+          .map((entry) => path.join(directory, entry.name));
+        const dated = candidates.filter((file) => path.basename(file).includes(`-${sourceMapDates[pair[2]]}-`));
+        const selected = candidates.length === 1 ? candidates[0] : dated.length === 1 ? dated[0] : null;
+        if (selected) return selected;
+      } catch { /* unavailable source folder is a contained missing asset */ }
+    }
+    return null;
+  }
+  function referenceAsset(key) {
+    const item = mapIndex().get(key);
+    const stagedFile = item && safe(mapRoot, item.path);
+    // A partial local cache must not shadow the canonical checked source.
+    // Try each permitted source independently and serve only a checksum match.
+    for (const file of [stagedFile, sourceReferenceAsset(item)].filter(Boolean)) {
+      try {
+        if (!fs.existsSync(file)) continue;
+        const stat = fs.statSync(file);
+        if (!stat.isFile()) continue;
+        const signature = `${stat.size}:${stat.mtimeMs}:${item.sha256}`;
+        if (verifiedReferences.get(file) !== signature) {
+          if (sha256(file).toLowerCase() !== item.sha256.toLowerCase()) continue;
+          verifiedReferences.set(file, signature);
+        }
+        return { file, contentType: contentType(file) };
+      } catch {
+        // A failed checksum read is never served. Try the next allowed source.
+      }
+    }
+    // A failed checksum read is never served. Keep the authenticated customer
+    // process alive so a transient disk condition stays a contained miss.
+    return null;
   }
   function outputAsset(release, areaId, type, scopeId) {
     const output = releaseOutput(release, areaId, type, scopeId);
@@ -154,14 +205,19 @@ export function createReviewedReleaseApi({ applicationRoot, releaseConsumer, ref
   function animationManifest(areaId) {
     const original = path.join(root, "public", "projects", "padstow-estuary", "trend-animation", "manifests", `${areaId}.json`);
     let manifest = fs.existsSync(original) ? JSON.parse(fs.readFileSync(original, "utf8")) : { areaId, label: areaId.replace("area", "Area "), grid: {}, frames: [] };
-    manifest.frames = (manifest.frames || []).map((frame) => ({ ...frame, image: typeof frame.image === "string" ? frame.image.replace(/^\/public\//, "/monitoring/padstow-preview/public/") : frame.image, zoneImages: Array.isArray(frame.zoneImages) ? frame.zoneImages.map((zone) => ({ ...zone, url: typeof zone.url === "string" ? zone.url.replace(/^\/public\//, "/monitoring/padstow-preview/public/") : zone.url })) : frame.zoneImages }));
-    if (typeof manifest.coverageImage === "string") manifest.coverageImage = manifest.coverageImage.replace(/^\/public\//, "/monitoring/padstow-preview/public/");
+    const publicRoot = apiPrefix === "api/scan7-presentation" ? "/public/" : "/monitoring/padstow-preview/public/";
+    manifest.frames = (manifest.frames || []).map((frame) => ({ ...frame, image: typeof frame.image === "string" ? frame.image.replace(/^\/public\//, publicRoot) : frame.image, zoneImages: Array.isArray(frame.zoneImages) ? frame.zoneImages.map((zone) => ({ ...zone, url: typeof zone.url === "string" ? zone.url.replace(/^\/public\//, publicRoot) : zone.url })) : frame.zoneImages }));
+    if (typeof manifest.coverageImage === "string") manifest.coverageImage = manifest.coverageImage.replace(/^\/public\//, publicRoot);
     if (areaId === "area5") manifest.frames = area5Frames(mapIndex());
-    if (composites[areaId]) return appendComposite(manifest, areaId);
-    if (areaId === "area3") {
+    if (composites[areaId]) {
+      manifest = appendComposite(manifest, areaId);
+    } else if (areaId === "area3") {
       const release = releaseConsumer.active();
       const output = releaseOutput(release, areaId, "trend-animation-continuous-frame") || releaseOutput(release, areaId, "trend-animation-frame");
-      if (output) { manifest.frames = [...manifest.frames, { pair: "F-G", label: "Survey 6 → 7", fromDate: dates.f, toDate: dates.g, status: "provisional", colourEncoding: "continuous-red-positive-normalized", image: `/monitoring/padstow-preview/api/release-contract/assets/areas/${areaId}/trend-animation-frame?variant=continuous`, presentationOnly: true, note: "Continuous F-to-G display derivative aligned to the established timeline grid." }]; manifest.initialIndex = manifest.frames.length - 1; }
+      if (output) { manifest.frames = [...manifest.frames, { pair: "F-G", label: "Survey 6 → 7", fromDate: dates.f, toDate: dates.g, status: "provisional", colourEncoding: "continuous-red-positive-normalized", image: `/monitoring/padstow-preview/api/release-contract/assets/areas/${areaId}/trend-animation-frame?variant=continuous`, summary: area3ContinuousFgSummary, presentationOnly: true, note: "Continuous F-to-G display derivative aligned to the established timeline grid. Fixed-grid presentation-cell counts are provisional and are not volumetric statistics." }]; manifest.initialIndex = manifest.frames.length - 1; }
+    }
+    if ((manifest.frames || []).some((frame) => frame.status === "experimental") && !String(manifest.warning || "").includes("EXPERIMENTAL")) {
+      manifest.warning = `EXPERIMENTAL historical frame status: ${manifest.warning || "review the evidence and limitations for each recorded interval."}`;
     }
     return manifest;
   }
@@ -180,14 +236,37 @@ export function createReviewedReleaseApi({ applicationRoot, releaseConsumer, ref
     const supportingManifest = relative.match(/^api\/release-contract\/supporting-imagery\/(area(?:1|2|3|4|5|8))$/);
     if (supportingManifest) {
       const areaId = supportingManifest[1];
-      const maps = allPairs.flatMap((pair) => ["height", "classification"]
-        .filter((kind) => Boolean(referenceAsset(`map:${areaId}:${pair}:${kind}`)))
-        .map((kind) => ({ pair, kind })));
-      sendJson(response, 200, { areaId, maps });
+      // Listing the manifest must remain lightweight: the individual image
+      // endpoint performs checksum verification immediately before delivery.
+      // Do not read hundreds of large source rasters merely to populate the
+      // comparison picker.
+      const historicalMaps = [...mapIndex().values()]
+        .filter((item) => item.key.startsWith(`map:${areaId}:`))
+        .map((item) => {
+          const [, , pair, kind] = item.key.split(":");
+          return { pair, kind };
+        });
+      // The accepted r29 gallery shows one finished map per recorded pair and
+      // kind.  Its already checksum-verified F-to-G report maps are part of
+      // that same inventory; do not substitute multiple scoped delivery
+      // assets for a single accepted reference-map card.
+      sendJson(response, 200, { areaId, maps: historicalMaps });
       return true;
     }
     const supporting = relative.match(/^api\/release-contract\/supporting-imagery\/(area(?:1|2|3|4|5|8))\/([a-f]-[b-g])\/(height|classification)$/);
-    if (supporting) { sendFile(response, request, referenceAsset(`map:${supporting[1]}:${supporting[2]}:${supporting[3]}`)); return true; }
+    if (supporting) {
+      const query = new URL(request.url, "http://localhost").searchParams;
+      const scope = query.get("scope") || undefined;
+      const recordedMap = referenceAsset(`map:${supporting[1]}:${supporting[2]}:${supporting[3]}`);
+      if (recordedMap) { sendFile(response, request, recordedMap); return true; }
+      // This fallback exists only for releases whose verified reference-map
+      // inventory genuinely lacks a recorded F-to-G report map.
+      if (supporting[2] === "f-g") {
+        const type = supporting[3] === "height" ? "comparison-height" : "comparison-classification";
+        sendFile(response, request, outputAsset(release, supporting[1], type, scope));
+      } else sendFile(response, request, null);
+      return true;
+    }
     const cutout = relative.match(/^api\/release-contract\/historical-cutouts\/(area5)\/([a-f]-[b-f])\/(padstow-new|rock|wadebridge)$/);
     if (cutout) { sendFile(response, request, referenceAsset(`cutout:area5:${cutout[2]}:${cutout[3]}`)); return true; }
     if (relative === "api/release-contract/assets/overview-hero") { const output = (release.outputs || []).find((item) => item.type === "overview-hero"); sendFile(response, request, output && releaseConsumer.asset(output.id)); return true; }

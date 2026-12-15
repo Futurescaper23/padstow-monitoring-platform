@@ -4,25 +4,75 @@ const registry = await fetch("/public/projects/padstow-estuary/trend-animation/a
   if (!r.ok) throw new Error("Review area registry unavailable"); return r.json();
 });
 const cache = new Map();
-async function loadArea(areaId) {
-  if(cache.has(areaId))return cache.get(areaId);
-  const url=registry.areas?.[areaId];
-  if(typeof url!=="string" || !url.startsWith("/public/projects/padstow-estuary/trend-animation/manifests/")) return null;
+// The Scan 7 review frames retain their source pixels.  These functions only
+// normalise their on-screen presentation into the established historic
+// blue=higher / red=lower convention; they do not alter the raw raster used
+// for shadows, alignment or the recorded counts.
+function reviewContinuousPixels(raw){
+  const display=new Uint8ClampedArray(raw.length), normalizedTone=.35;
+  for(let i=0;i<raw.length;i+=4){
+    const r=raw[i], b=raw[i+2];
+    if(!raw[i+3] || r===b){display[i]=r;display[i+1]=raw[i+1];display[i+2]=b;display[i+3]=raw[i+3];continue;}
+    const positive=r>b, k=Math.min(1,Math.abs(r-b)/(positive?166:155))*normalizedTone;
+    const target=positive?[36,101,191]:[211,46,45];
+    for(let c=0;c<3;c++)display[i+c]=Math.round(235+(target[c]-235)*k);
+    display[i+3]=raw[i+3];
+  }
+  return {raw,display};
+}
+function reviewHeightRampPixels(raw){
+  const display=new Uint8ClampedArray(raw.length), normalizedTone=.35;
+  for(let i=0;i<raw.length;i+=4){
+    const r=raw[i], b=raw[i+2], spread=Math.abs(r-b);
+    if(!raw[i+3] || spread<2){display[i]=r;display[i+1]=raw[i+1];display[i+2]=b;display[i+3]=raw[i+3];continue;}
+    const higher=b>r, k=Math.min(1,spread/166)*normalizedTone;
+    const target=higher?[36,101,191]:[211,46,45];
+    for(let c=0;c<3;c++)display[i+c]=Math.round(235+(target[c]-235)*k);
+    display[i+3]=raw[i+3];
+  }
+  return {raw,display};
+}
+function reviewFramePixels(raw, frame, manifest){
+  if(frame.colourEncoding==="direct-raster")return {raw,display:raw};
+  if(frame.colourEncoding==="continuous-red-positive-normalized")return reviewContinuousPixels(raw);
+  if(frame.colourEncoding==="continuous-height-ramp-normalized")return reviewHeightRampPixels(raw);
+  return reviewPixels(raw,frame.colourEncoding||manifest.colourEncoding||"red-positive");
+}
+async function loadArea(areaId, manifestUrl) {
+  const cacheKey=manifestUrl || areaId;
+  if(cache.has(cacheKey))return cache.get(cacheKey);
+  const url=manifestUrl || registry.areas?.[areaId];
+  if(typeof url!=="string" || !(url.startsWith("/public/projects/padstow-estuary/trend-animation/manifests/") || url.startsWith("/api/scan7-presentation/animation-manifest/"))) return null;
   const manifest=await fetch(url,{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("Review manifest unavailable");return r.json()});
   if(!validateReviewManifest(manifest,areaId)) throw new Error("Invalid review manifest");
   const decoded=await Promise.all(manifest.frames.map(async f=>{
     if(!available(f))return null;
-    if(!f.image.startsWith("/public/projects/padstow-estuary/trend-animation/"))throw new Error("Invalid image reference");
-    const image=new Image();image.src=f.image;await image.decode();
-    if(image.naturalWidth!==manifest.grid.width || image.naturalHeight!==manifest.grid.height)throw new Error("Review frame grid mismatch");
-    const canvas=document.createElement("canvas");canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
-    const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(image,0,0);
+    const localTrendImage = (url) => typeof url === "string" && (url.startsWith("/public/projects/padstow-estuary/trend-animation/") || url.startsWith("/api/scan7-presentation/"));
+    const canvas=document.createElement("canvas");canvas.width=manifest.grid.width;canvas.height=manifest.grid.height;
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+    if(Array.isArray(f.imageLayers)&&f.imageLayers.length){
+      for(const layer of f.imageLayers){
+        if(!localTrendImage(layer.url))throw new Error("Invalid review layer reference");
+        const image=new Image();image.src=layer.url;await image.decode();
+        // Historical Area 5 cutouts carry their inclusive raster edge: their
+        // declared survey grid is one pixel smaller in each direction. Keep
+        // the established target lattice, while rejecting any material
+        // mismatch rather than stretching an unrelated source image.
+        if(Math.abs(image.naturalWidth-layer.sourceWidth)>1||Math.abs(image.naturalHeight-layer.sourceHeight)>1)throw new Error("Review layer grid mismatch");
+        ctx.drawImage(image,layer.x,layer.y,layer.width,layer.height);
+      }
+    }else{
+      if(!localTrendImage(f.image))throw new Error("Invalid image reference");
+      const image=new Image();image.src=f.image;await image.decode();
+      if(image.naturalWidth!==manifest.grid.width || image.naturalHeight!==manifest.grid.height)throw new Error("Review frame grid mismatch");
+      ctx.drawImage(image,0,0);
+    }
     const raw=ctx.getImageData(0,0,canvas.width,canvas.height).data;
-    const pixels=reviewPixels(raw,manifest.colourEncoding||"red-positive");
+    const pixels=reviewFramePixels(raw,f,manifest);
     ctx.putImageData(new ImageData(pixels.display,canvas.width,canvas.height),0,0);
     return {raw:pixels.raw,display:canvas.toDataURL("image/png")};
   }));
-  const result={manifest,decoded};cache.set(areaId,result);return result;
+  const result={manifest,decoded};cache.set(cacheKey,result);return result;
 }
 const style = document.createElement("style");
 style.textContent = `
@@ -59,6 +109,7 @@ let mounted = null;
 let ticker = null;
 let legacyHistory = null;
 let stageObserver = null;
+let explicitInternalMount = false;
 // Clockwise display rotation, selected against all available occupied cells.
 const rotations={area1:-74,area2:-103,area3:-82,area4:-60,area8:-15};
 function unmount(){
@@ -101,7 +152,7 @@ function mount(panel,manifest,decoded,standalone=false){
     <details><summary>Evidence and limitations</summary><p class="trend-review__warning"><strong>Review data: check the status of each interval.</strong> These frames show 1 m means of measured Relative height, with no gap interpolation. A coloured cell may have incomplete coverage within it. Registration, datum and survey uncertainty require independent review; no volume figures are implied.</p><p class="evidence"></p><p>Survey co-registration and uncertainty need independent review. CloudCompare's original 0.1 m reports use a different calculation from these 1 m display cells. Shadows indicate prior change footprints, not sediment transport.</p></details>
     <p class="trend-review__meta coverage-note"></p>
     <p class="trend-review__meta coverage-map" hidden><a href="/public/projects/padstow-estuary/trend-animation/coverage.png" target="_blank" rel="noopener" style="color:#8edbff">Open Area 3 coverage comparison map (separate north-up report)</a> · grey: both periods; yellow: only 4→5; purple: only 5→6. An occupied 1 m cell can contain unmeasured gaps.</p>
-    <p class="trend-review__meta">Playback cycles the available frames only. Missing periods remain unavailable. Fixed ±0.5 m display scale; ±0.05 m reporting threshold.</p>
+    <p class="trend-review__meta display-scale-note">Playback cycles the available frames only. Missing periods remain unavailable. Fixed ±0.5 m display scale; ±0.05 m reporting threshold.</p>
   `;
   if(manifest.warning){
     root.querySelector('.trend-review__warning').textContent=manifest.warning;
@@ -109,9 +160,15 @@ function mount(panel,manifest,decoded,standalone=false){
   }
   if(standalone && manifest.areaId!=="area8"){
     panel.append(root);mounted=root;
-    const n=root.querySelector(".zone-note");n.hidden=false;n.textContent="Transparent areas have no reviewed measurements; candidate zones and exposed sediment are not yet verified. Shared cells between zones are withheld.";
-    const body=document.getElementById('volumeTrendBody'),intro=document.getElementById('volumeTrendIntro');
-    if(body?.parentNode){const wrapper=document.createElement('details');wrapper.className='trend-review-history';const title=document.createElement('summary');title.textContent='Earlier trend record — historical context, review required';const note=document.createElement('p');note.textContent='This preserved earlier trend record is separate from the experimental animation and is not a validated six-survey analysis.';wrapper.append(title,note);body.before(wrapper);wrapper.append(body);const priorDisplay=intro?.style.display||'';if(intro)intro.style.display='none';legacyHistory={intro,priorDisplay,wrapper,body};}
+    // The Scan 7 adapter supplies a dedicated host inside volumeTrendBody.
+    // It has already cleared the old trend body, so moving that body into a
+    // collapsed historical wrapper would hide the newly mounted animation as
+    // well.  Keep the recovered A-to-G timeline visible in that host.
+    if(!panel.closest("#volumeTrendBody")){
+      const n=root.querySelector(".zone-note");n.hidden=false;n.textContent="Transparent areas have no reviewed measurements; candidate zones and exposed sediment are not yet verified. Shared cells between zones are withheld.";
+      const body=document.getElementById('volumeTrendBody'),intro=document.getElementById('volumeTrendIntro');
+      if(body?.parentNode){const wrapper=document.createElement('details');wrapper.className='trend-review-history';const title=document.createElement('summary');title.textContent='Earlier trend record — historical context, review required';const note=document.createElement('p');note.textContent='This preserved earlier trend record is separate from the experimental animation and is not a validated six-survey analysis.';wrapper.append(title,note);body.before(wrapper);wrapper.append(body);const priorDisplay=intro?.style.display||'';if(intro)intro.style.display='none';legacyHistory={intro,priorDisplay,wrapper,body};}
+    }
   } else if(standalone){
     panel.append(root);mounted=root;
     root.querySelector(".trend-review__warning").textContent=manifest.warning;
@@ -202,6 +259,7 @@ function mount(panel,manifest,decoded,standalone=false){
 }
 let currentArea=null, loadingArea=null, generation=0;
 function reconcile(){
+  if(explicitInternalMount)return;
   const area=document.getElementById("areaSelect")?.value;
   for(const id of ["area2","area4"]){const el=document.getElementById("local-"+id+"-animation");if(el)el.hidden=area!==id;}
   const standalone=(area==="area8" && document.documentElement.dataset.localVolumeSafety==="area8");
@@ -222,6 +280,23 @@ function reconcile(){
 new MutationObserver(reconcile).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
 document.addEventListener("change",e=>{if(e.target?.id==="areaSelect")setTimeout(reconcile,0)});
 reconcile();
+
+// The customer Scan 7 release supplies its finished F-to-G frame through a
+// checksum-verified manifest.  Keep it in this established component so its
+// playback, historical shadows, map fit and controls remain identical to the
+// recorded A-to-B through E-to-F sequence.
+export async function mountInternalTrendReview(container, areaId, manifestUrl) {
+  explicitInternalMount = true;
+  const result = await loadArea(areaId, manifestUrl);
+  if (!result) throw new Error("Review manifest unavailable");
+  unmount();
+  mount(container, result.manifest, result.decoded, true);
+}
+
+export function unmountInternalTrendReview() {
+  explicitInternalMount = false;
+  unmount();
+}
 
 
 

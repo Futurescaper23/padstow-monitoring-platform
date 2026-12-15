@@ -768,14 +768,25 @@ async function loadProjectDataset() {
     && release?.technicalValidation === "passed"
     && release?.scientificApproval === "pending"
     && release?.customerPublication === "not-published";
-  const activeDeliveryRelease = approvedCustomerRelease || isolatedAcceptanceRelease;
+  // The operator-approved r35 contract is intentionally reviewed through the
+  // loopback-only acceptance server before its production cutover. It is not
+  // published, so this branch can never activate on a deployed hostname.
+  const loopbackAcceptanceRelease = release?.projectId === requestedProjectId
+    && release?.acceptanceTest === true
+    && release?.technicalValidation === "passed"
+    && ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
+  const activeDeliveryRelease = approvedCustomerRelease || isolatedAcceptanceRelease || loopbackAcceptanceRelease;
   if (activeDeliveryRelease && Array.isArray(release.captures)) {
     const dates = release.captures.map((item) => item.acquisitionDate).filter(Boolean).sort();
     scansPayload.surveys = [
       ...(scansPayload.surveys || []).filter((survey) => survey.id !== release.releaseId),
       {
         id: release.releaseId,
-        label: release.survey?.label || release.releaseId,
+        // The delivery contract retains its short operational label for
+        // machine identity, alongside the approved customer-facing label.
+        // Never let the short "Padstow Scan 7" label replace the survey-round
+        // name in the monitoring UI.
+        label: release.survey?.displayLabel || release.survey?.label || release.releaseId,
         shortDate: release.survey?.shortDate || dates[0] || "Published release",
         dateFrom: release.survey?.dateFrom || dates[0] || "",
         dateTo: release.survey?.dateTo || dates.at(-1) || "",
@@ -3392,7 +3403,7 @@ function renderRecoveredVolumeReview(area, areaDataset) {
     metric("Net change", formatVolume(totals.net), "Scientific review pending")
   ].join("");
   els.volumeMethod.innerHTML = [
-    detail("Comparison pair", "Survey Round 6 compared with Scan 7."),
+    detail("Comparison pair", "Survey Round 6 compared with Survey Round 7."),
     detail("Calculation method", areaDataset.method || "Existing downstream F-to-G volumetric comparison recovery."),
     detail("Review status", "Recovered numerical values are visible for local acceptance only. They are not scientifically approved or customer-published.")
   ].join("");
@@ -3495,8 +3506,8 @@ async function renderVolume() {
       if (viewerPanel && viewerFrame) {
         viewerPanel.classList.remove("is-hidden");
         viewerPanel.style.visibility = "";
-        document.getElementById("volumeViewerTitle").textContent = "Area 8 historic and Scan 7 comparison viewer";
-        document.getElementById("volumeViewerSummary").textContent = "Use the preserved customer viewer to inspect the available historical and Scan 7 comparison pairs. It is visual evidence only while scientific review remains pending.";
+    document.getElementById("volumeViewerTitle").textContent = "Area 8 historic and Survey Round 7 comparison viewer";
+    document.getElementById("volumeViewerSummary").textContent = "Use the preserved customer viewer to inspect the available historical and Survey Round 7 comparison pairs. It is visual evidence only while scientific review remains pending.";
         document.getElementById("volumeViewerGuide").innerHTML = `<div class="notice-banner" role="note"><strong>Review status:</strong> the viewer has been restored from the established customer package. Its Scan 7 comparisons are not scientifically approved or customer-published.</div>`;
         viewerFrame.style.minHeight = "820px";
         viewerFrame.parentElement.style.minHeight = "820px";
@@ -3775,10 +3786,15 @@ async function renderVolume() {
     state.volumeLightboxLegendItems = [];
     els.volumeTrendBody.innerHTML = "";
     renderVolumeReferenceGallery(allReferenceMaps, { grouped: true });
+    // This recovered Scan 7 branch returns before the standard volume path.
+    // Replace its legacy historical-only gallery with the immutable recorded
+    // supporting-map catalogue here, so every available Survey-to-7 map is
+    // retained alongside the historic cards.
+    await renderReleaseReferenceGallery(currentAreaSelection, currentSurvey(), stillCurrent);
     els.volumeSummary.textContent = `${area.label}: recovered Survey Round 6 to Scan 7 volumetric statistics are shown below for scientific review.`;
     els.volumeImageSummary.textContent = "Historical comparison maps remain available as context. They do not constitute an approved Scan 7 trend result.";
     els.volumeSandboxBanner.innerHTML = `
-      <strong>Scan 7 volumetric review</strong>
+      <strong>Survey Round 7 volumetric review</strong>
       <p>Recovered F-to-G statistics are available for local acceptance only. Scientific approval and customer publication remain pending.</p>
     `;
     renderRecoveredVolumeReview(area, areaDataset);
@@ -4070,6 +4086,11 @@ async function renderVolume() {
       metric("Reported figures", "Awaiting values", "Measured gain, loss, and net figures will appear here once they are available")
     ].join("");
 
+  // Configured Scan 7 comparisons deliberately return below after rendering
+  // their legacy explanatory panels.  Restore the complete recorded gallery
+  // before that return so Survey-to-7 cards are never skipped.
+  await renderReleaseReferenceGallery(currentAreaSelection, currentSurvey(), stillCurrent);
+
   if (isConfiguredComparison) {
     els.volumeMethod.innerHTML = [
       detail("Comparison pair", `${baselineLabel} to ${survey.label}.`),
@@ -4129,6 +4150,51 @@ async function renderVolume() {
   `;
 
   els.volumeAreaGrid.innerHTML = comparisonReadinessCards(trendData, area.label, availableComparisonKeys);
+}
+
+// The approved Scan 7 release carries a separate, checksum-backed reference
+// map inventory. Render it from the application's own volume path after the
+// historical layout has completed, so an asynchronous client adapter cannot
+// omit the Survey 1-to-7 through Survey 6-to-7 cards.
+async function renderReleaseReferenceGallery(area, survey, isStillCurrent) {
+  const isLocalAcceptance = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
+  // During loopback acceptance, retain the Scan 7 supporting-map review even
+  // if the historical shell has momentarily retained its prior survey state.
+  // A deployed host still requires the selected immutable release contract.
+  if ((!survey?.releaseContract && !isLocalAcceptance) || !["area1", "area2", "area3", "area4", "area5", "area8"].includes(area?.id)) return;
+  const response = await fetch(`/api/scan7-presentation/supporting-imagery/${encodeURIComponent(area.id)}`, { cache: "no-store" }).catch(() => null);
+  if (!response?.ok) return;
+  const payload = await response.json().catch(() => null);
+  // Unlike the data-heavy terrain panels, this is a self-contained immutable
+  // catalogue. Do not discard it merely because an unrelated asynchronous
+  // volume render refreshed its token while the map inventory was loading.
+  if (!Array.isArray(payload?.maps) || !payload.maps.length) return;
+  const roundNumber = (letter) => {
+    const index = "abcdefg".indexOf(String(letter || "").toLowerCase());
+    return index < 0 ? String(letter || "").toUpperCase() : String(index + 1);
+  };
+  const cards = payload.maps.map((map) => {
+    const [from, to] = String(map.pair || "").split("-");
+    const height = map.kind === "height";
+    const title = `Survey ${roundNumber(from)} vs Survey ${roundNumber(to)}`;
+    return {
+      comparisonKey: String(map.pair || "").replace("-", ""),
+      group: height ? "height" : "classification",
+      eyebrow: height ? "Height change analysis" : "Gain and loss classes",
+      title,
+      badge: String(to || "").toLowerCase() === "g" ? "Survey Round 7" : "Recorded comparison",
+      label: area.label,
+      // The first local recovery pass briefly fell back to the unframed
+      // delivery derivative for F-to-G. Pin every card to the verified r29
+      // report-map revision so an image cache cannot retain that fallback.
+      src: `/api/scan7-presentation/supporting-imagery/${encodeURIComponent(area.id)}/${encodeURIComponent(map.pair)}/${encodeURIComponent(map.kind)}?presentation=r29-report-map-v2`,
+      alt: `${title} ${height ? "height-change" : "gain/loss"} map`,
+      caption: String(to || "").toLowerCase() === "g" ? "Finished comparison to Survey Round 7." : "Recorded supporting imagery. Visual inspection only."
+    };
+  });
+  renderVolumeReferenceGallery(cards, { grouped: true });
+  els.volumeReferencePanel?.classList.remove("is-hidden");
+  if (els.volumeImageSummary) els.volumeImageSummary.textContent = "Finished height-change and gain/loss maps for every recorded comparison available to this area, including comparisons to Survey Round 7.";
 }
 
 async function renderAdmin() {
