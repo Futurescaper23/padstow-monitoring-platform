@@ -24,7 +24,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/styles.css?v=20260709a">
+    <link rel="stylesheet" href="/styles.css?v=20261215-r35-sections">
   <style id="local-area8-safety-style">
 html[data-local-volume-safety="pending"] [data-panel="volume"] { visibility:hidden!important }
 html[data-local-volume-safety="area8"] [data-panel="volume"] > :not(.volume-hero):not(#volumeTrendPanel):not(#volumeReferencePanel),
@@ -460,6 +460,13 @@ html[data-local-volume-safety="area8"] #local-area8-safety-notice {display:block
                 <div id="sectionAnalysisGrid" class="section-analysis-grid">
                   <div class="section-analysis-chart">
                     <svg id="profileChart" viewBox="0 0 960 320" role="img" aria-label="Section profile"></svg>
+                    <div class="section-profile-toolbar section-chart-toolbar">
+                      <div>
+                        <p class="eyebrow">Survey Profiles</p>
+                        <div id="sectionProfileControls" class="section-profile-controls"></div>
+                      </div>
+                      <div id="sectionProfileLegend" class="section-profile-legend"></div>
+                    </div>
                   </div>
                   <div id="sectionComparisonSummary" class="section-comparison-summary hidden">
                     <article class="section-difference-card">
@@ -484,13 +491,6 @@ html[data-local-volume-safety="area8"] #local-area8-safety-notice {display:block
                       <svg id="sectionDifferenceInset" viewBox="0 0 380 150" role="img" aria-label="Local section comparison zoom"></svg>
                     </article>
                   </div>
-                </div>
-                <div class="section-profile-toolbar section-chart-toolbar">
-                  <div>
-                    <p class="eyebrow">Survey Profiles</p>
-                    <div id="sectionProfileControls" class="section-profile-controls"></div>
-                  </div>
-                  <div id="sectionProfileLegend" class="section-profile-legend"></div>
                 </div>
                 <div id="sectionComparisonQuickbar" class="section-comparison-quickbar hidden" aria-hidden="true">
                   <div class="section-comparison-quickbar__copy">
@@ -733,7 +733,7 @@ html[data-local-volume-safety="area8"] #local-area8-safety-notice {display:block
         if (window.location.protocol !== "file:") {
           const script = document.createElement("script");
           script.type = "module";
-          script.src = "/app.js?v=20261215-r35-volume-repair";
+          script.src = "/app.js?v=20261215-r35-render-repair-v2";
           document.body.appendChild(script);
           return;
         }
