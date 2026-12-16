@@ -61,6 +61,28 @@ const mimeTypes = {
   ".csv": "text/csv; charset=utf-8"
 };
 
+// All customer assets remain behind the authenticated session gate below.
+// Revalidation lets an authenticated browser retain a previously verified
+// image, script or 3D payload without trusting it after its release changes.
+// HTML and JSON stay non-cacheable because they can select a new release.
+function staticAssetHeaders(filePath, stat) {
+  const extension = path.extname(filePath).toLowerCase();
+  const volatile = extension === ".html" || extension === ".json";
+  const etag = `W/\"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}\"`;
+  return {
+    "Content-Type": mimeTypes[extension] || "application/octet-stream",
+    "Cache-Control": volatile ? "private, no-store" : "private, max-age=0, must-revalidate",
+    "ETag": etag,
+    "Last-Modified": stat.mtime.toUTCString(),
+    "Vary": "Cookie"
+  };
+}
+
+function staticAssetNotModified(request, headers) {
+  const requested = request.headers["if-none-match"];
+  return Boolean(requested && requested.split(",").map(value => value.trim()).includes(headers.ETag));
+}
+
 ensureAccessUsersStore();
 
 http.createServer(async (request, response) => {
@@ -176,16 +198,20 @@ http.createServer(async (request, response) => {
     return;
   }
   const releaseAsset = url.pathname.match(/^\/api\/release-contract\/assets\/([a-z0-9-]+)$/);
-  if (request.method === "GET" && releaseAsset) {
+  if (["GET", "HEAD"].includes(request.method) && releaseAsset) {
     const asset=releaseConsumer.asset(releaseAsset[1]);
     if(!asset){ response.writeHead(404); response.end("Release asset not available"); return; }
-    response.writeHead(200,{"Content-Type":mimeTypes[path.extname(asset.file).toLowerCase()]||"application/octet-stream","Cache-Control":asset.cacheControl}); fs.createReadStream(asset.file).pipe(response); return;
+    response.writeHead(200,{"Content-Type":mimeTypes[path.extname(asset.file).toLowerCase()]||"application/octet-stream","Cache-Control":asset.cacheControl});
+    if (request.method === "HEAD") response.end(); else fs.createReadStream(asset.file).pipe(response);
+    return;
   }
   const releaseAreaAsset = url.pathname.match(/^\/api\/release-contract\/assets\/areas\/(area[1-8])\/(orthomosaic|dsm|contours|section-profile)$/);
-  if (request.method === "GET" && releaseAreaAsset) {
+  if (["GET", "HEAD"].includes(request.method) && releaseAreaAsset) {
     const release=releaseConsumer.active(); const output=release.outputs?.find(item=>item.areaId===releaseAreaAsset[1]&&item.type===releaseAreaAsset[2]); const asset=output&&releaseConsumer.asset(output.id);
     if(!asset){ response.writeHead(404); response.end("Release output is unavailable"); return; }
-    response.writeHead(200,{"Content-Type":mimeTypes[path.extname(asset.file).toLowerCase()]||"application/octet-stream","Cache-Control":asset.cacheControl}); fs.createReadStream(asset.file).pipe(response); return;
+    response.writeHead(200,{"Content-Type":mimeTypes[path.extname(asset.file).toLowerCase()]||"application/octet-stream","Cache-Control":asset.cacheControl});
+    if (request.method === "HEAD") response.end(); else fs.createReadStream(asset.file).pipe(response);
+    return;
   }
 
   // Internal reports, development scripts and local access stores are never customer assets.
@@ -207,11 +233,12 @@ http.createServer(async (request, response) => {
     return;
   }
   const historicViewerAsset = url.pathname.match(/^\/api\/historic-viewer-assets\/(area[1-8])\/(.+)$/);
-  if (request.method === "GET" && historicViewerAsset) {
+  if (["GET", "HEAD"].includes(request.method) && historicViewerAsset) {
     const asset = releaseConsumer.historicViewerAsset(historicViewerAsset[1], historicViewerAsset[2]);
     if (!asset) { response.writeHead(404); response.end("Historic viewer asset not available"); return; }
     response.writeHead(200, { "Content-Type": mimeTypes[path.extname(asset.file).toLowerCase()] || "application/octet-stream", "Cache-Control": asset.cacheControl });
-    fs.createReadStream(asset.file).pipe(response); return;
+    if (request.method === "HEAD") response.end(); else fs.createReadStream(asset.file).pipe(response);
+    return;
   }
 
   const requestPath = resolveAppRequestPath(url.pathname);
@@ -232,15 +259,23 @@ http.createServer(async (request, response) => {
     return;
   }
 
-  response.writeHead(200, {
-    "Content-Type": mimeTypes[path.extname(filePath).toLowerCase()] || "application/octet-stream",
-    "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
-    Pragma: "no-cache",
-    Expires: "0"
-  });
+  const stat = fs.statSync(filePath);
+  const headers = staticAssetHeaders(filePath, stat);
+  if (request.method === "GET" && staticAssetNotModified(request, headers)) {
+    response.writeHead(304, headers);
+    response.end();
+    return;
+  }
+  if (request.method === "HEAD") {
+    response.writeHead(200, headers);
+    response.end();
+    return;
+  }
+  response.writeHead(200, headers);
   fs.createReadStream(filePath).pipe(response);
-}).listen(port, "0.0.0.0", () => {
-  console.log(`FutureScaping monitoring system listening on 0.0.0.0:${port}`);
+}).listen(port, process.env.PADSTOW_ACCEPTANCE_TEST ? "127.0.0.1" : "0.0.0.0", () => {
+  const host = process.env.PADSTOW_ACCEPTANCE_TEST ? "127.0.0.1" : "0.0.0.0";
+  console.log(`FutureScaping monitoring system listening on ${host}:${port}`);
 });
 
 async function handleUploadRequest(request, response, session) {

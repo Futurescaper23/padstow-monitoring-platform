@@ -1038,10 +1038,7 @@ function bindEvents() {
     state.sectionComparisonSurveyIds = mergeSectionComparisonSurveyIds(defaultSectionComparisonSurveyIds(), state.sectionComparisonSurveyIds);
     resetView();
     renderShellStage();
-    renderOverview();
-    renderWeather();
-    renderLayers();
-    renderSections();
+    renderActiveTab();
     renderAdminIfEnabled();
     syncUrlState();
   });
@@ -1521,15 +1518,25 @@ function renderAll() {
   fillSelect(els.sectionSelect, currentArea().sections.map((section) => [section.id, section.label]), state.sectionId);
   syncAdminVisibility();
   renderShellStage();
-  renderOverview();
-  renderAreas();
-  renderWeather();
-  renderPanorama();
-  renderVolume();
-  renderLayers();
-  renderSections();
   renderAdminIfEnabled();
   renderWorkflow();
+}
+
+// Render data-heavy panels only when their existing tab is active.  The
+// markup and event bindings remain in place, and activating a tab invokes the
+// same renderer the page has always used; this merely avoids downloading
+// hidden imagery, section profiles, and viewer inputs on an unrelated page.
+function renderActiveTab() {
+  switch (state.activeTab) {
+    case "overview": return renderOverview();
+    case "areas": return renderAreas();
+    case "weather": return renderWeather();
+    case "panorama": return renderPanorama();
+    case "volume": return renderVolume();
+    case "layers": return renderLayers();
+    case "sections": return renderSections();
+    default: return undefined;
+  }
 }
 
 function renderShellToolbar() {
@@ -3430,6 +3437,40 @@ function renderRecoveredVolumeReview(area, areaDataset) {
   `).join("");
 }
 
+let volumeViewerLoadObserver = null;
+
+function clearDeferredVolumeViewer() {
+  volumeViewerLoadObserver?.disconnect();
+  volumeViewerLoadObserver = null;
+  const frame = document.getElementById("volumeViewerFrame");
+  if (!frame) return;
+  delete frame.dataset.deferredSrc;
+  frame.removeAttribute("src");
+}
+
+function loadDeferredVolumeViewer(src) {
+  const frame = document.getElementById("volumeViewerFrame");
+  if (!frame || !src) return;
+  volumeViewerLoadObserver?.disconnect();
+  frame.removeAttribute("src");
+  frame.dataset.deferredSrc = src;
+  const activate = () => {
+    if (frame.dataset.deferredSrc !== src) return;
+    frame.src = src;
+    delete frame.dataset.deferredSrc;
+    volumeViewerLoadObserver?.disconnect();
+    volumeViewerLoadObserver = null;
+  };
+  if (!("IntersectionObserver" in window)) {
+    activate();
+    return;
+  }
+  volumeViewerLoadObserver = new IntersectionObserver((entries) => {
+    if (entries.some((entry) => entry.isIntersecting)) activate();
+  }, { rootMargin: "300px 0px" });
+  volumeViewerLoadObserver.observe(frame);
+}
+
 async function renderVolume() {
   const project = currentProject();
   const currentAreaSelection = currentArea();
@@ -3437,7 +3478,7 @@ async function renderVolume() {
   const reviewKey = state.surveyId + ':' + currentAreaSelection?.id;
   const reviewToken = window.__localVolumeToken = (window.__localVolumeToken || 0) + 1;
   const stillCurrent = () => window.__localVolumeToken === reviewToken && state.surveyId + ':' + currentArea()?.id === reviewKey;
-  if(window.__localVolumeKey !== reviewKey){window.__localVolumeKey=reviewKey;renderVolumeReferenceGallery([]);document.getElementById('volumeViewerFrame')?.removeAttribute('src');const v=document.getElementById('volumeViewerPanel');if(v)v.style.visibility='hidden';const summary=document.getElementById('volumeSummary');if(summary)summary.textContent='Loading the selected survey and area…';}
+  if(window.__localVolumeKey !== reviewKey){window.__localVolumeKey=reviewKey;renderVolumeReferenceGallery([]);clearDeferredVolumeViewer();const v=document.getElementById('volumeViewerPanel');if(v)v.style.visibility='hidden';const summary=document.getElementById('volumeSummary');if(summary)summary.textContent='Loading the selected survey and area…';}
   const recoveredScan7Volume = project.volumeChangeComparisons?.[state.surveyId]?.areas?.[currentAreaSelection?.id] || null;
   const isArea8 = currentAreaSelection?.id === "area8";
   const hasRecoveredScan7Volume = Array.isArray(recoveredScan7Volume?.polygons) && recoveredScan7Volume.polygons.length > 0;
@@ -3447,13 +3488,13 @@ async function renderVolume() {
   for(const id of ['volumeViewerPanel','volumeTrendPanel','volumeReferencePanel','volumeGuidancePanels','volumeRolloutPanel','volumeMetricGrid']) { const el=document.getElementById(id);if(el)el.style.display=reviewMissingScan6?'none':''; }
   const notice=document.getElementById('local-scan6-review-notice');
   if(notice){notice.hidden=state.surveyId!=='scan_06';notice.textContent=reviewMissingScan6?'Survey 6 volume comparison unavailable or pending source review for this area. Standard survey imagery remains available.':'Local review: shown figures use the explicitly named comparison interval. Area 1 and Area 2 Survey 5-to-6 maps are available; other Survey 5-to-6 maps remain under review. Area 2 Survey B is unavailable; Area 1 A-to-B covers Dunes only. The hosted 3D viewer is unchanged.';}
-  if(reviewMissingScan6){document.getElementById('volumeViewerFrame')?.removeAttribute('src');document.getElementById('volumeSummary').textContent='Survey 6 comparison unavailable or pending review.';try{renderVolumeQuickAreas(liveVolumeAreaIds(project),currentAreaSelection.id)}catch(_){}return;}
+  if(reviewMissingScan6){clearDeferredVolumeViewer();document.getElementById('volumeSummary').textContent='Survey 6 comparison unavailable or pending review.';try{renderVolumeQuickAreas(liveVolumeAreaIds(project),currentAreaSelection.id)}catch(_){}return;}
 
   // Areas 6 and 7 are explicitly outside the volumetric and trend workflow.
   // Resolve that state before any asynchronous lookups so a previous area's
   // figures can never remain visible while the new area is loading.
   if (["area6", "area7"].includes(currentAreaSelection?.id)) {
-    document.getElementById("volumeViewerFrame")?.removeAttribute("src");
+    clearDeferredVolumeViewer();
     const viewerPanel = document.getElementById("volumeViewerPanel");
     if (viewerPanel) viewerPanel.classList.add("is-hidden");
     renderVolumeQuickAreas(liveVolumeAreaIds(project), currentAreaSelection.id);
@@ -3482,7 +3523,7 @@ async function renderVolume() {
 
   // Withhold the entire Area 8 volume panel while the historical E-F provenance is unsafe.
   if (isArea8 && !hasRecoveredScan7Volume) {
-    document.getElementById("volumeViewerFrame")?.removeAttribute("src");
+    clearDeferredVolumeViewer();
     try { renderVolumeQuickAreas(liveVolumeAreaIds(project), currentAreaSelection.id); } catch (_) {}
     // Clear the prior area immediately while these reference maps load.
     renderVolumeReferenceGallery([]);
@@ -3511,7 +3552,7 @@ async function renderVolume() {
         document.getElementById("volumeViewerGuide").innerHTML = `<div class="notice-banner" role="note"><strong>Review status:</strong> the viewer has been restored from the established customer package. Its Scan 7 comparisons are not scientifically approved or customer-published.</div>`;
         viewerFrame.style.minHeight = "820px";
         viewerFrame.parentElement.style.minHeight = "820px";
-        viewerFrame.src = "/public/projects/padstow-estuary/viewer-area8-local/index.html?embed=1";
+        loadDeferredVolumeViewer("/public/projects/padstow-estuary/viewer-area8-local/index.html?embed=1");
       }
     }
     return;
@@ -3728,7 +3769,7 @@ async function renderVolume() {
   const setViewerState = (enabled) => {
     els.volumeViewerPanel.classList.toggle("is-hidden", !enabled);
     if (!enabled) {
-      els.volumeViewerFrame.removeAttribute("src");
+      clearDeferredVolumeViewer();
       els.volumeViewerTitle.textContent = "Area Change Viewer";
       els.volumeViewerSummary.textContent = "";
       els.volumeViewerGuide.innerHTML = "";
@@ -3763,7 +3804,7 @@ async function renderVolume() {
     `;
     els.volumeViewerFrame.style.minHeight = "820px";
     els.volumeViewerFrame.parentElement.style.minHeight = "820px";
-    els.volumeViewerFrame.src = viewerEmbedUrl;
+    loadDeferredVolumeViewer(viewerEmbedUrl);
     els.volumeViewerStats.innerHTML = "";
     els.volumeViewerStats.classList.add("is-hidden");
     els.volumeViewerDetails.innerHTML = [
@@ -3785,11 +3826,11 @@ async function renderVolume() {
     els.volumeTrendPanel.classList.add("is-hidden");
     state.volumeLightboxLegendItems = [];
     els.volumeTrendBody.innerHTML = "";
-    renderVolumeReferenceGallery(allReferenceMaps, { grouped: true });
-    // This recovered Scan 7 branch returns before the standard volume path.
-    // Replace its legacy historical-only gallery with the immutable recorded
-    // supporting-map catalogue here, so every available Survey-to-7 map is
-    // retained alongside the historic cards.
+    // Do not briefly render the legacy gallery before the immutable r35
+    // catalogue arrives: its hidden/replaced images would still start their
+    // full-resolution requests. The final gallery below is unchanged and
+    // includes every historical and Survey-to-7 comparison.
+    els.volumeImageryGrid.innerHTML = "";
     await renderReleaseReferenceGallery(currentAreaSelection, currentSurvey(), stillCurrent);
     els.volumeSummary.textContent = `${area.label}: recovered Survey Round 6 to Scan 7 volumetric statistics are shown below for scientific review.`;
     els.volumeImageSummary.textContent = "Historical comparison maps remain available as context. They do not constitute an approved Scan 7 trend result.";
@@ -4162,7 +4203,7 @@ async function renderReleaseReferenceGallery(area, survey, isStillCurrent) {
   // if the historical shell has momentarily retained its prior survey state.
   // A deployed host still requires the selected immutable release contract.
   if ((!survey?.releaseContract && !isLocalAcceptance) || !["area1", "area2", "area3", "area4", "area5", "area8"].includes(area?.id)) return;
-  const response = await fetch(`/api/scan7-presentation/supporting-imagery/${encodeURIComponent(area.id)}`, { cache: "no-store" }).catch(() => null);
+  const response = await fetch(`/api/scan7-presentation/supporting-imagery/${encodeURIComponent(area.id)}`, { cache: "no-cache" }).catch(() => null);
   if (!response?.ok) return;
   const payload = await response.json().catch(() => null);
   // Unlike the data-heavy terrain panels, this is a self-contained immutable
@@ -4177,6 +4218,9 @@ async function renderReleaseReferenceGallery(area, survey, isStillCurrent) {
     const [from, to] = String(map.pair || "").split("-");
     const height = map.kind === "height";
     const title = `Survey ${roundNumber(from)} vs Survey ${roundNumber(to)}`;
+    const baseSrc = `/api/scan7-presentation/supporting-imagery/${encodeURIComponent(area.id)}/${encodeURIComponent(map.pair)}/${encodeURIComponent(map.kind)}?presentation=r29-report-map-v2`;
+    const thumbnailToken = typeof map.web?.thumbnail === "string" ? map.web.thumbnail : "";
+    const displayToken = typeof map.web?.display === "string" ? map.web.display : "";
     return {
       comparisonKey: String(map.pair || "").replace("-", ""),
       group: height ? "height" : "classification",
@@ -4187,7 +4231,12 @@ async function renderReleaseReferenceGallery(area, survey, isStillCurrent) {
       // The first local recovery pass briefly fell back to the unframed
       // delivery derivative for F-to-G. Pin every card to the verified r29
       // report-map revision so an image cache cannot retain that fallback.
-      src: `/api/scan7-presentation/supporting-imagery/${encodeURIComponent(area.id)}/${encodeURIComponent(map.pair)}/${encodeURIComponent(map.kind)}?presentation=r29-report-map-v2`,
+      // Gallery cards use a checksum-addressed derivative only when the
+      // server has verified it against the immutable approved report map.
+      // Lightbox and comparison requests retain a larger on-demand view; a
+      // missing derivative remains on the original delivery path.
+      thumbnailSrc: thumbnailToken ? `${baseSrc}&variant=thumbnail&v=${encodeURIComponent(thumbnailToken)}` : baseSrc,
+      src: displayToken ? `${baseSrc}&variant=display&v=${encodeURIComponent(displayToken)}` : baseSrc,
       alt: `${title} ${height ? "height-change" : "gain/loss"} map`,
       caption: String(to || "").toLowerCase() === "g" ? "Finished comparison to Survey Round 7." : "Recorded supporting imagery. Visual inspection only."
     };
@@ -4307,11 +4356,7 @@ function updateArea(areaId) {
   resetView();
   fillSelect(els.areaSelect, areaSelectOptions(), state.areaId);
   renderShellStage();
-  renderAreas();
-  renderPanorama();
-  renderVolume();
-  renderLayers();
-  renderSections();
+  renderActiveTab();
   renderAdminIfEnabled();
   syncUrlState();
 }
@@ -6499,7 +6544,7 @@ function renderVolumeReferenceGallery(cards, options = {}) {
         data-volume-lightbox-alt="${escapeAttr(item.alt || item.title || "Reference image")}"
       >
         <div class="volume-reference-stage">
-          <img loading="lazy" decoding="async" src="${escapeAttr(item.src)}" alt="${escapeAttr(item.alt || item.title || "Reference image")}">
+          <img loading="lazy" decoding="async" src="${escapeAttr(item.thumbnailSrc || item.src)}" alt="${escapeAttr(item.alt || item.title || "Reference image")}">
         </div>
       </button>
       <figcaption class="volume-reference-card__meta">
@@ -7867,17 +7912,14 @@ async function assetExists(src) {
     return state.assetStatusCache.get(src);
   }
 
-  let result;
-  if (src.endsWith(".csv") || src.endsWith(".json")) {
-    result = await fetch(src).then((response) => response.ok).catch(() => false);
-  } else {
-    result = await new Promise((resolve) => {
-      const image = new Image();
-      image.onload = () => resolve(true);
-      image.onerror = () => resolve(false);
-      image.src = src;
-    });
-  }
+  // This is a presence check, not an image preload.  Creating an Image here
+  // made the browser download every historical full-resolution map while the
+  // selected panel was still being assembled.  A HEAD request preserves the
+  // same fallback resolution behaviour without transferring or decoding an
+  // image until its visible card (or lightbox) actually needs it.
+  const result = await fetch(src, { method: "HEAD", cache: "no-cache" })
+    .then((response) => response.ok)
+    .catch(() => false);
 
   state.assetStatusCache.set(src, result);
   return result;
@@ -8156,6 +8198,7 @@ function activateTab(tabName) {
   });
   renderShellToolbar();
   renderShellStage();
+  renderActiveTab();
   syncUrlState();
 }
 

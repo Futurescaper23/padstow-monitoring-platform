@@ -18,7 +18,7 @@ const composites = Object.freeze({
   area5: { grid: [1206, 1168], nativeGrid: [1206, 1168], summary: [285672, 235636, 596205], layers: [["padstow-new", 0, 15, 617, 854], ["rock", 732, 0, 377, 751], ["wadebridge", 363, 748, 843, 420]] },
   area8: { grid: [1745, 1150], nativeGrid: [1574, 940], summary: [608938, 87100, 621598], layers: [["central", 559, 0, 547, 636], ["padstow", 0, 48, 576, 520], ["wadebridge", 1027, 258, 547, 682]] }
 });
-const mime = Object.freeze({ ".csv": "text/csv; charset=utf-8", ".json": "application/json; charset=utf-8", ".png": "image/png", ".webp": "image/webp" });
+const mime = Object.freeze({ ".csv": "text/csv; charset=utf-8", ".json": "application/json; charset=utf-8", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" });
 const mapRootDefault = "/var/data/padstow/reviewed-reference-maps-r29";
 const sourceMapAreas = Object.freeze({ area1: "area_01", area2: "area_02", area3: "area_03", area4: "area_04", area5: "area_05", area8: "area_08" });
 const sourceMapDates = Object.freeze({ a: "2026-03-22", b: "2026-04-18", c: "2026-06-16", d: "2026-07-15", e: "2026-09-10", f: "2026-10-12", g: "2026-11-26" });
@@ -53,7 +53,10 @@ function contentType(file) { return mime[path.extname(file).toLowerCase()] || "a
 function sendFile(response, request, asset) {
   if (!asset) { response.writeHead(404, { "content-type": "text/plain; charset=utf-8" }); response.end("Approved delivery asset unavailable"); return; }
   const stat = fs.statSync(asset.file);
-  response.writeHead(200, { "content-type": asset.contentType || contentType(asset.file), "content-length": stat.size, "cache-control": "private, max-age=3600, stale-while-revalidate=86400", "x-content-type-options": "nosniff" });
+  const etag = asset.etag || `W/\"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}\"`;
+  const headers = { "content-type": asset.contentType || contentType(asset.file), "content-length": stat.size, "cache-control": asset.cacheControl || "private, max-age=3600, stale-while-revalidate=86400", "etag": etag, "vary": "Cookie", "x-content-type-options": "nosniff" };
+  if (String(request.headers["if-none-match"] || "").split(",").map((value) => value.trim()).includes(etag)) { response.writeHead(304, headers); response.end(); return; }
+  response.writeHead(200, headers);
   if (request.method === "HEAD") response.end(); else fs.createReadStream(asset.file).pipe(response);
 }
 function sendJson(response, status, body) {
@@ -130,7 +133,10 @@ export function createReviewedReleaseApi({ applicationRoot, releaseConsumer, ref
   const mapManifestPath = path.resolve(process.env.PADSTOW_REFERENCE_MAP_MANIFEST || path.join(mapRoot, "reference-maps.json"));
   const sourceMapRoot = process.env.PADSTOW_REFERENCE_MAP_SOURCE_ROOT ? path.resolve(process.env.PADSTOW_REFERENCE_MAP_SOURCE_ROOT) : null;
   const sourceCutoutRoot = process.env.PADSTOW_AREA5_CUTOUT_ROOT ? path.resolve(process.env.PADSTOW_AREA5_CUTOUT_ROOT) : null;
+  const derivativeRoot = process.env.PADSTOW_WEB_DERIVATIVE_ROOT ? path.resolve(process.env.PADSTOW_WEB_DERIVATIVE_ROOT) : null;
+  const derivativeManifestPath = derivativeRoot && path.join(derivativeRoot, "web-derivatives.json");
   const verifiedReferences = new Map();
+  const verifiedDerivatives = new Map();
   const publicPath = (value) => JSON.parse(JSON.stringify(value).replaceAll("/monitoring/padstow-preview/api/release-contract", `/${apiPrefix}`));
   function mapIndex() {
     try {
@@ -138,6 +144,33 @@ export function createReviewedReleaseApi({ applicationRoot, releaseConsumer, ref
       if (!Array.isArray(payload.maps)) return new Map();
       return new Map(payload.maps.filter((item) => item && typeof item.key === "string" && typeof item.path === "string" && /^[a-f0-9]{64}$/i.test(item.sha256 || "")).map((item) => [item.key, item]));
     } catch { return new Map(); }
+  }
+  function derivativeIndex() {
+    if (!derivativeManifestPath) return new Map();
+    try {
+      const payload = JSON.parse(fs.readFileSync(derivativeManifestPath, "utf8"));
+      if (!Array.isArray(payload.items) || Array.isArray(payload.failures) && payload.failures.length) return new Map();
+      return new Map(payload.items.filter((item) => item && typeof item.key === "string" && /^[a-f0-9]{64}$/i.test(item.sourceSha256 || "") && item.thumbnail && item.display).map((item) => [item.key, item]));
+    } catch { return new Map(); }
+  }
+  function derivativeAsset(key, variant) {
+    if (!derivativeRoot || !["thumbnail", "display"].includes(variant)) return null;
+    const source = mapIndex().get(key);
+    const record = derivativeIndex().get(key);
+    if (!source || !record || record.sourceSha256.toLowerCase() !== source.sha256.toLowerCase()) return null;
+    const derivative = record[variant];
+    const file = derivative && safe(derivativeRoot, derivative.path);
+    if (!file || !/^[a-f0-9]{64}$/i.test(derivative.sha256 || "")) return null;
+    try {
+      const stat = fs.statSync(file);
+      const signature = `${stat.size}:${stat.mtimeMs}:${derivative.sha256}`;
+      if (!stat.isFile() || Number(derivative.bytes) !== stat.size) return null;
+      if (verifiedDerivatives.get(file) !== signature) {
+        if (sha256(file).toLowerCase() !== derivative.sha256.toLowerCase()) return null;
+        verifiedDerivatives.set(file, signature);
+      }
+      return { file, contentType: contentType(file), etag: `\"${derivative.sha256}\"`, cacheControl: "private, max-age=31536000, immutable" };
+    } catch { return null; }
   }
   // Local acceptance can serve the immutable finished Processing Hub report
   // exports directly, but only when their recorded delivery-manifest checksum
@@ -244,7 +277,11 @@ export function createReviewedReleaseApi({ applicationRoot, releaseConsumer, ref
         .filter((item) => item.key.startsWith(`map:${areaId}:`))
         .map((item) => {
           const [, , pair, kind] = item.key.split(":");
-          return { pair, kind };
+          const derivative = derivativeIndex().get(item.key);
+          const web = derivative && derivative.sourceSha256.toLowerCase() === item.sha256.toLowerCase()
+            ? { thumbnail: derivative.thumbnail?.sha256, display: derivative.display?.sha256 }
+            : null;
+          return { pair, kind, web };
         });
       // The accepted r29 gallery shows one finished map per recorded pair and
       // kind.  Its already checksum-verified F-to-G report maps are part of
@@ -257,7 +294,11 @@ export function createReviewedReleaseApi({ applicationRoot, releaseConsumer, ref
     if (supporting) {
       const query = new URL(request.url, "http://localhost").searchParams;
       const scope = query.get("scope") || undefined;
-      const recordedMap = referenceAsset(`map:${supporting[1]}:${supporting[2]}:${supporting[3]}`);
+      const mapKey = `map:${supporting[1]}:${supporting[2]}:${supporting[3]}`;
+      const variant = query.get("variant");
+      const derivative = derivativeAsset(mapKey, variant);
+      if (derivative && query.get("v") === derivative.etag.replaceAll('"', '')) { sendFile(response, request, derivative); return true; }
+      const recordedMap = referenceAsset(mapKey);
       if (recordedMap) { sendFile(response, request, recordedMap); return true; }
       // This fallback exists only for releases whose verified reference-map
       // inventory genuinely lacks a recorded F-to-G report map.
